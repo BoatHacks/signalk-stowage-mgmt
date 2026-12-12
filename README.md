@@ -619,6 +619,10 @@ route):
 
 The levels are defined in `plugin/routeAccess.js`.
 
+`POST /items`, `PATCH /items/:id/thumbnail` and `POST /items/:id/attachments`
+are a stable API for external clients (#84): they won't change incompatibly
+outside a major release.
+
 Also published as an OpenAPI 3.0 spec (`openApi.json`), which renders in
 the Signal K Admin UI under **Documentation → OpenAPI** once the plugin is
 enabled.
