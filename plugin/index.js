@@ -2,6 +2,7 @@ const fs = require('fs')
 const path = require('path')
 const { initDb } = require('./db')
 const { jsonBodyParser } = require('./jsonBody')
+const { withRouteAccess } = require('./routeAccess')
 const { publishStockAlerts } = require('./stockAlerts')
 const registerSiteRoutes = require('./routes/sites')
 const registerLocationRoutes = require('./routes/locations')
@@ -190,7 +191,8 @@ module.exports = function (app) {
   }
 
   // The server mounts this router under /plugins/signalk-stowage-mgmt
-  plugin.registerWithRouter = function (router) {
+  plugin.registerWithRouter = function (serverRouter) {
+    const router = withRouteAccess(serverRouter)
     router.use(jsonBodyParser({ limit: 15 * 1024 * 1024 })) // floorplan SVGs can be a few MB
 
     registerSiteRoutes(router, () => db, recomputeStockAlerts, () => pluginOptions)

@@ -127,8 +127,9 @@ all. This is unrelated to the Floorplan tab's own "Edit"/"Save" toggle
   one inside another (e.g. "Port Locker" inside "Aft Cabin") — storage
   spaces can be mapped to a floorplan area at any depth, not just at the
   top level.
-- Every node (storage space or container, at any depth) is collapsible
-  (expanded by default) — click the ▾/▸ arrow next to the name to fold it
+- Every node (storage space or container, at any depth) is collapsible.
+  The tree opens fully collapsed; a QR label link expands only the path to
+  its location. Click the ▾/▸ arrow next to the name to fold it
   up. Collapsed, it shows a summary instead of its contents: "*n* spaces,
   *n* containers, *n* items" (nested storage spaces/containers at any
   depth, and items anywhere in the subtree — a split item counts once
@@ -599,6 +600,24 @@ before sites existed (no `sites`, no `site_id`, no `site_targets`) import
 unchanged, in replace and merge mode: their top-level locations land in the
 vessel site, and exports made now still contain every field those versions
 wrote. `POST /sites` is refused with 403 unless multiple sites is enabled.
+
+### Access levels
+
+With Signal K security enabled, the routes need these user permissions
+(Signal K server 2.31.0 or later; older servers require admin for every
+route):
+
+- **Read Only:** every `GET` route except `GET /export`. This covers
+  browsing the inventory, floorplans, the Store Log and QR label deep links.
+- **Read/Write:** every other route not listed under Admin, such as adding,
+  editing, moving, splitting and consuming items, thumbnails, attachments,
+  creating and moving locations, and categories.
+- **Admin:** `DELETE /items/:id`, `DELETE /locations/:id`,
+  `DELETE /categories/:id`, `PATCH /locations/:id/svg-mapping`,
+  `POST /floorplans`, `DELETE /floorplans/:id`, `POST /sites`,
+  `PATCH /sites/:id`, `DELETE /sites/:id`, `GET /export` and `POST /import`.
+
+The levels are defined in `plugin/routeAccess.js`.
 
 Also published as an OpenAPI 3.0 spec (`openApi.json`), which renders in
 the Signal K Admin UI under **Documentation → OpenAPI** once the plugin is

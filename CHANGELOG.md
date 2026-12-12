@@ -10,6 +10,16 @@ was renamed to `signalk-stowage-mgmt`.
 
 ## [Unreleased]
 
+### Changed
+
+- Users with Read Only or Read/Write permission can use the webapp and API
+  (#84). `GET` routes need Read Only, routine edits need Read/Write, and
+  deleting items, locations, categories and floorplans, site and floorplan
+  setup, and export/import stay admin-only. Needs Signal K server 2.31.0 or
+  later; on older servers every route stays admin-only.
+- The inventory tree opens with every node collapsed (#85). A `?location=`
+  QR link expands only that location and its ancestors.
+
 ## [1.4.0] - 2026-10-26
 
 ### Added
