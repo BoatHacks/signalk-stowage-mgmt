@@ -127,8 +127,9 @@ all. This is unrelated to the Floorplan tab's own "Edit"/"Save" toggle
   one inside another (e.g. "Port Locker" inside "Aft Cabin") — storage
   spaces can be mapped to a floorplan area at any depth, not just at the
   top level.
-- Every node (storage space or container, at any depth) is collapsible
-  (expanded by default) — click the ▾/▸ arrow next to the name to fold it
+- Every node (storage space or container, at any depth) is collapsible.
+  The tree opens fully collapsed; a QR label link expands only the path to
+  its location. Click the ▾/▸ arrow next to the name to fold it
   up. Collapsed, it shows a summary instead of its contents: "*n* spaces,
   *n* containers, *n* items" (nested storage spaces/containers at any
   depth, and items anywhere in the subtree — a split item counts once

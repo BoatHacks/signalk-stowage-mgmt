@@ -109,6 +109,7 @@ function App() {
   var toastTimerRef = useRef(null);
   var fetchInFlightRef = useRef(false);
   var fetchPromiseRef = useRef(null);
+  var initialCollapseDoneRef = useRef(false);
   var pendingLocateLocationIdRef = useRef(null);
 
   useEffect(function () { applyTheme(theme); }, [theme]);
@@ -148,6 +149,12 @@ function App() {
       .then(function (results) {
         setData({ locations: results[0], items: results[1], categories: results[2], floorplans: results[3], sites: results[4] });
         setConfig(results[5]);
+        // The tree starts fully collapsed (#85). Set before `loaded` flips,
+        // so a ?location= deep link expands only its own ancestors.
+        if (!initialCollapseDoneRef.current) {
+          initialCollapseDoneRef.current = true;
+          setCollapsedLocationIds(new Set(results[0].map(function (l) { return l.id; })));
+        }
         setLoaded(true);
       })
       .catch(function (err) { showToast(err.message); })
