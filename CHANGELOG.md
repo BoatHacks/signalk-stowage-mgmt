@@ -10,6 +10,8 @@ was renamed to `signalk-stowage-mgmt`.
 
 ## [Unreleased]
 
+## [1.4.1] - 2026-12-12
+
 ### Changed
 
 - Users with Read Only or Read/Write permission can use the webapp and API
