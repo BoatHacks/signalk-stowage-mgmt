@@ -3,10 +3,9 @@
 // the route is registered through router.access('readonly' | 'readwrite').
 //
 // GET routes default to readonly and all other methods to readwrite. The
-// routes listed in ADMIN_ROUTES stay admin-only: deleting top-level records,
-// site and floorplan configuration, and full export/import.
+// routes listed in ADMIN_ROUTES stay admin-only: deleting locations and
+// categories, site and floorplan configuration, and full export/import.
 const ADMIN_ROUTES = new Set([
-  'DELETE /items/:id',
   'DELETE /locations/:id',
   'PATCH /locations/:id/svg-mapping',
   'DELETE /categories/:id',

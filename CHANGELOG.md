@@ -10,6 +10,24 @@ was renamed to `signalk-stowage-mgmt`.
 
 ## [Unreleased]
 
+### Added
+
+- In-process API for other plugins in the same server, published with
+  `app.emitPropertyValue('signalk-stowage-mgmt.api.v1', api)` on start and
+  retracted with `null` on stop (#90). Item search and read, create,
+  quantity set (item and placement), expiry set, move, delete, location and
+  site lists. Writes take a `caller` name, stored as the item log's user.
+  See README, "In-process API for other plugins".
+- `transient` flag on items, settable on `POST /items` and returned in the
+  Item shape, kept in export/import (#90).
+
+### Changed
+
+- `DELETE /items/:id` needs a Read/Write user instead of an admin (#90).
+- An item at quantity 0 without a target (item or site) no longer puts
+  `notifications.stowage.stock` into `alarm` or appears in its out of stock
+  list (#90). Items with a target are unchanged.
+
 ## [1.4.2] - 2026-12-18
 
 Thanks to @SailorBruce for reporting, diagnosing and testing #87 and #88.

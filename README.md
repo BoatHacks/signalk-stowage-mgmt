@@ -480,6 +480,7 @@ uploaded, so in practice this table normally holds at most one row.
 | `location_id` | TEXT, FK → `locations.id` | `ON DELETE SET NULL`. `NULL` means "not stored anywhere" **or** "this item is split across locations" — check `item_placements` to tell which |
 | `thumbnail` | TEXT, nullable | Square-cropped photo as a `data:` URI (JPEG), or `NULL` |
 | `expires_at` | TEXT, nullable | Optional expiration date (`YYYY-MM-DD`). Not tracked in `item_log` |
+| `transient` | INTEGER, default 0 | 1 for an item another plugin created as short-lived (signalk-galley's opened packs and cooked portions) and deletes when it reaches 0. Set on create (`POST /items` or the in-process API), kept in export/import |
 | `default_location_id` | TEXT, FK → `locations.id`, nullable | `ON DELETE SET NULL`. Only meaningful for a split item — must match one of its current `item_placements`' `location_id` (enforced on write). The quick +/− quantity editors (Overview, Categories, the Touch view) act on this placement's quantity when set, instead of staying disabled. Automatically cleared back to `NULL` whenever that placement is drained to 0, merged elsewhere via a move, or the item collapses back to a single (plain) location |
 
 **`item_placements`**
@@ -569,8 +570,9 @@ window with no new write at all). Each is `{state, method: [], message}`,
 `state` one of `normal`/`warn`/`alarm`. Disable entirely via "Publish stock
 alert status to Signal K" above.
 
-- **`notifications.stowage.stock`** — `alarm` if any item is out of stock
-  (`actual_quantity <= 0`), or forecasted to run out within the runway
+- **`notifications.stowage.stock`** — `alarm` if any item with a target is
+  out of stock (`actual_quantity <= 0` and `target_quantity` set; an item
+  without a target raises nothing at 0), or forecasted to run out within the runway
   critical threshold; `warn` if any item is understocked
   (`actual_quantity < target_quantity`), forecasted to run low within the
   runway warning threshold, or there's been no inventory activity
@@ -610,9 +612,9 @@ route):
 - **Read Only:** every `GET` route except `GET /export`. This covers
   browsing the inventory, floorplans, the Store Log and QR label deep links.
 - **Read/Write:** every other route not listed under Admin, such as adding,
-  editing, moving, splitting and consuming items, thumbnails, attachments,
-  creating and moving locations, and categories.
-- **Admin:** `DELETE /items/:id`, `DELETE /locations/:id`,
+  editing, moving, splitting, consuming and deleting items, thumbnails,
+  attachments, creating and moving locations, and categories.
+- **Admin:** `DELETE /locations/:id`,
   `DELETE /categories/:id`, `PATCH /locations/:id/svg-mapping`,
   `POST /floorplans`, `DELETE /floorplans/:id`, `POST /sites`,
   `PATCH /sites/:id`, `DELETE /sites/:id`, `GET /export` and `POST /import`.
@@ -670,12 +672,47 @@ get a 401/403, not degraded read-only access. Keep this in mind before
 relying on a same-origin fetch from another plugin's frontend on a
 security-enabled server.
 
-There's no version negotiation between the two plugins, so a breaking
+`signalk-galley` (planned) uses the in-process API below, not REST.
+
+There's no version negotiation between this plugin and
+`signalk-maintenance-tracker`, so a breaking
 change to any of the above won't fail loudly on either side — it'll just
 silently break the integration. **Call this out explicitly in the
 CHANGELOG** when it happens, even if the change doesn't touch this
 plugin's own frontend at all. (See issue #18 for the fuller discussion —
 no versioning/deprecation process beyond this is planned for now.)
+
+**In-process API for other plugins**
+
+On start the plugin calls
+`app.emitPropertyValue('signalk-stowage-mgmt.api.v1', api)`; on stop it
+emits `null`. Another plugin in the same server reads it with
+`app.onPropertyValues('signalk-stowage-mgmt.api.v1', cb)`, keeping the last
+value, since plugin start order is not fixed. Calls carry no Signal K user,
+so they work with security enabled and are not checked against the
+access levels above. Defined in `plugin/api.js` (issue #90).
+
+`api.version` is the API's semver, `1.0.0`. Each function returns the
+shape of the REST route named next to it and throws an `Error` with that
+route's `error` message and `statusCode`. Writes go through the same code
+as the REST routes (item log, stock alert recompute) and take a final
+`{ caller }` argument, a non-empty string stored as `user_name` in the
+item log; without it they throw `caller required`.
+
+| Function | REST equivalent |
+|---|---|
+| `searchItems({ q, site })` | `GET /items` |
+| `getItem(id)` | `GET /items/:id` |
+| `getItems(ids)` | `GET /items/:id` for each id, in the given order; unknown ids are left out |
+| `createItem(fields, { caller })` | `POST /items`, including `transient` |
+| `setQuantity(itemId, placementId, quantity, note, { caller })` | `PATCH /items/:id { actual_quantity, note }` when `placementId` is `null`, else `PATCH /items/:id/placements/:placementId { quantity, note }` |
+| `setExpiry(itemId, expiresAt, { caller })` | `PATCH /items/:id { expires_at }`; `null` clears it |
+| `moveItem(itemId, locationId, { caller })` | `PATCH /items/:id/move` |
+| `deleteItem(itemId, { caller })` | `DELETE /items/:id` |
+| `listLocations({ site })` | `GET /locations` |
+| `listSites()` | `GET /sites` |
+
+Rows come from `node:sqlite` and have a `null` prototype.
 
 **Locations** (storage spaces & containers)
 
@@ -694,7 +731,7 @@ no versioning/deprecation process beyond this is planned for now.)
 |---|---|
 | `GET /items` | List all items, each with a `categories` array (`[{ id, name }]`) and a `placements` array (empty unless split — see below). Optional `?q=<text>` filters to items whose **name** contains the text (case-insensitive substring match; notes aren't searched). Returns every match, unbounded |
 | `GET /items/:id` | Get a single item, same shape as an entry in the list above |
-| `POST /items` | Create. Body: `{ name, actual_quantity?, target_quantity?, notes?, location_id?, category_ids?, note?, expires_at? }`. `note` is recorded in the item log for the initial quantity, not stored on the item itself |
+| `POST /items` | Create. Body: `{ name, actual_quantity?, target_quantity?, notes?, location_id?, category_ids?, note?, expires_at?, transient? }`. `note` is recorded in the item log for the initial quantity, not stored on the item itself |
 | `PATCH /items/:id` | Partial update. Body: any of `{ name, actual_quantity, target_quantity, notes, note, expires_at, default_location_id }`. `target_quantity`/`notes`/`expires_at`/`default_location_id` support explicit `null` to clear them (distinct from omitting the key, which leaves them unchanged). `note` is logged against whichever of `actual_quantity`/`target_quantity` changed in this request (both, if both changed) — it isn't a field on the item itself. `expires_at` and `default_location_id` changes are not logged. **`actual_quantity` is rejected with 400 if the item is split** — use `PATCH /items/:id/placements/:placementId` (change one placement's quantity) or `POST /items/:id/split` (reallocate between locations) instead. **`default_location_id` is rejected with 400 unless it's `null`/omitted or matches one of the item's current placement locations** |
 | `PATCH /items/:id/thumbnail` | Set/clear the photo. Body: `{ thumbnail }` — a `data:` URI string, or `null`/omitted to remove it |
 | `PATCH /items/:id/move` | Move a whole (unsplit) item to a different location. Body: `{ location_id }` (omit/null to unassign). Not logged. **Rejected with 400 if the item is split** — move a specific placement via the endpoint below instead |
@@ -704,7 +741,7 @@ no versioning/deprecation process beyond this is planned for now.)
 | `POST /items/:id/split` | Move `quantity` units of an item from `from_location_id` to `to_location_id` (both nullable, for "no location"), splitting the item across locations if it wasn't already. If not yet split, `from_location_id` must match the item's current `location_id`. If a split collapses everything back into one location, the item automatically reverts to the plain (unsplit) representation. Body: `{ from_location_id?, to_location_id?, quantity, note? }`. Always logged as a `split` event |
 | `POST /items/:id/categories` | Add a category. Body: `{ category_id }` |
 | `DELETE /items/:id/categories/:categoryId` | Remove a category |
-| `DELETE /items/:id` | Delete the item. Logs a `deleted` event using up whatever quantity remained |
+| `DELETE /items/:id` | Delete the item (Read/Write). Logs a `deleted` event using up whatever quantity remained |
 | `GET /items/:id/locate` | For a normal item: walks the parent chain upward until it finds a mapped storage space; returns `{ item_id, path, floorplan_id, svg_element_id, storage_space }`, or 404 with the (unmapped) `path` if none is found. For a **split** item: returns `{ item_id, split: true, matches: [...] }` — one entry per placement that resolves to a mapped storage space (placements with no mapped area are silently skipped; 404 only if none resolve) |
 | `GET /items/:id/attachments` | List an item's attachments (`[{ id, item_id, filename, mime_type, size, uploaded_at }]`) |
 | `POST /items/:id/attachments` | Upload a file. **Body is the raw file bytes**, not JSON — set `Content-Type` to the file's MIME type, and pass the original filename URI-encoded in the `X-Filename` header. No size limit, no file-type restriction |

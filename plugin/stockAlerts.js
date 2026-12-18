@@ -100,7 +100,9 @@ function computeStockState (db, items, options, now) {
   for (const item of items) {
     let itemState = 'normal'
 
-    if (item.actual_quantity <= 0) {
+    // An item without a target (transient items, one-off stock) can sit at
+    // 0 without raising anything (issue #90).
+    if (item.actual_quantity <= 0 && item.target_quantity != null) {
       outOfStock.push(item.name)
       itemState = 'alarm'
     }
