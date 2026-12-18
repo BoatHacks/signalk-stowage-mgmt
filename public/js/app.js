@@ -70,6 +70,9 @@ function App() {
     detailPageSections: ['placements', 'floorplan', 'history', 'properties', 'attachments']
   });
   var config = configState[0], setConfig = configState[1];
+  // Signal K's /skServer/loginStatus, or null until it loads or if it fails.
+  var loginStatusState = useState(null);
+  var loginStatus = loginStatusState[0];
   var toastState = useState(null);
   var toastMessage = toastState[0], setToastMessage = toastState[1];
   var dragActiveState = useState(false);
@@ -160,6 +163,10 @@ function App() {
       .catch(function (err) { showToast(err.message); })
       .then(function () { fetchInFlightRef.current = false; });
     return fetchPromiseRef.current;
+  }, []);
+
+  useEffect(function () {
+    api.getLoginStatus().then(loginStatusState[1]).catch(function () {});
   }, []);
 
   useEffect(function () {
@@ -354,8 +361,14 @@ function App() {
     if (kept.length !== selectedChipKeys.size) setSelectedChipKeys(new Set(kept));
   }, [activeTab, collapsedLocationIds, data, searchQueryState[0], selectedChipKeys]);
 
+  // Moving a storage space is admin-only when security is on (#87). If the
+  // login status can't be read, the button shows and the server decides.
+  var canMoveStorageSpaces = !loginStatus || loginStatus.authenticationRequired === false ||
+    (loginStatus.status === 'loggedIn' && loginStatus.userLevel === 'admin');
+
   var ctx = {
     data: viewData,
+    canMoveStorageSpaces: canMoveStorageSpaces,
     allData: data,
     sites: data.sites,
     multiSite: multiSite,
@@ -712,6 +725,8 @@ function App() {
         ${!loaded ? html`<p class="hint">Loading…</p>` : (selectedItemIdState[0] ? html`<${ItemDetailView} />` : activeTabView)}
       </main>
 
+      <${AppFooter} loginStatus=${loginStatus} version=${config.version} />
+
       <${NotStoredPanel} />
       <${SplitDropPanel} />
       <${LocateItemPopup} />
@@ -730,6 +745,28 @@ function App() {
       <${PrintLabelsModal} />
       <${SitesModal} />
     </${AppCtx.Provider}>
+  `;
+}
+
+var USER_LEVEL_LABELS = { admin: 'Admin', readwrite: 'Read/Write', readonly: 'Read only' };
+
+// "Logged in as bruce (Read/Write) · Log out · Stowage Management 1.4.1" (#88).
+function AppFooter(props) {
+  var status = props.loginStatus;
+  var loggedIn = status && status.status === 'loggedIn' && status.username;
+  function logOut() {
+    api.logout().catch(function () {}).then(function () { window.location.href = '/admin/#/login'; });
+  }
+  return html`
+    <footer class="app-footer">
+      ${loggedIn ? html`
+        <span>Logged in as <strong>${status.username}</strong> (${USER_LEVEL_LABELS[status.userLevel] || status.userLevel})</span>
+        <span aria-hidden="true">·</span>
+        <button type="button" class="link-btn" onClick=${logOut}>Log out</button>
+        <span aria-hidden="true">·</span>
+      ` : null}
+      <span>Stowage Management${props.version ? ' ' + props.version : ''}</span>
+    </footer>
   `;
 }
 

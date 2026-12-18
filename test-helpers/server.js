@@ -24,6 +24,11 @@ async function startTestServer (opts) {
   plugin.start(opts.options || {})
 
   const app = express()
+  // Stands in for the server's authentication, which sets req.skPrincipal
+  // ({ identifier, permissions }) when security is enabled.
+  if (opts.principal) {
+    app.use((req, res, next) => { req.skPrincipal = opts.principal; next() })
+  }
   const router = express.Router()
   plugin.registerWithRouter(router)
   app.use('/plugins/signalk-stowage-mgmt', router)

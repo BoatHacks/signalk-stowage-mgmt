@@ -616,6 +616,9 @@ route):
   `DELETE /categories/:id`, `PATCH /locations/:id/svg-mapping`,
   `POST /floorplans`, `DELETE /floorplans/:id`, `POST /sites`,
   `PATCH /sites/:id`, `DELETE /sites/:id`, `GET /export` and `POST /import`.
+  `PATCH /locations/:id/move` needs admin when the location is a storage
+  space (Read/Write for a container), and the webapp shows the Move button
+  and dragging for storage spaces only to admins.
 
 The levels are defined in `plugin/routeAccess.js`.
 
@@ -681,7 +684,7 @@ no versioning/deprecation process beyond this is planned for now.)
 | `GET /locations` | List all locations |
 | `POST /locations` | Create. Body: `{ name, type, parent_id? }` (`type` is `storage_space` or `container`) |
 | `PATCH /locations/:id` | Rename. Body: `{ name }` |
-| `PATCH /locations/:id/move` | Re-parent. Body: `{ parent_id }` (omit/null for top-level). Rejects cycles |
+| `PATCH /locations/:id/move` | Re-parent. Body: `{ parent_id }` (omit/null for top-level). Rejects cycles. Storage spaces need admin (403 otherwise) |
 | `PATCH /locations/:id/svg-mapping` | Assign/clear a floorplan area. Body: `{ floorplan_id, svg_element_id }` (storage spaces only) |
 | `DELETE /locations/:id` | Delete (only if it has no child locations or items) |
 
@@ -780,7 +783,7 @@ is already in the target database:
 
 | Method & path | Purpose |
 |---|---|
-| `GET /webapp-config` | `{ autoTheme, themeRecommendation, dynamicQuantityScale, qrLabelBaseUrl, detailPageSections }` — the current value of the "Automatically switch light/dark theme" plugin option, the theme it currently recommends ("light", "dark", or `null` if the option is off or neither `environment.sun` nor `environment.mode` has a recognized value yet), the current value of the "Dynamic +/- scale for touch interface" plugin option, the configured "Server URL for QR labels" (empty string if unset), and the ordered list of item detail page sections to show (`["placements","floorplan","history","properties","attachments"]` by default; see "Configuration" above). Polled by the webapp alongside its regular data refresh. (Named `/webapp-config` rather than `/config` to avoid colliding with signalk-server's own reserved `GET /plugins/{id}/config` endpoint.) |
+| `GET /webapp-config` | `{ version, autoTheme, themeRecommendation, dynamicQuantityScale, qrLabelBaseUrl, detailPageSections }` — the plugin's version, the current value of the "Automatically switch light/dark theme" plugin option, the theme it currently recommends ("light", "dark", or `null` if the option is off or neither `environment.sun` nor `environment.mode` has a recognized value yet), the current value of the "Dynamic +/- scale for touch interface" plugin option, the configured "Server URL for QR labels" (empty string if unset), and the ordered list of item detail page sections to show (`["placements","floorplan","history","properties","attachments"]` by default; see "Configuration" above). Polled by the webapp alongside its regular data refresh. (Named `/webapp-config` rather than `/config` to avoid colliding with signalk-server's own reserved `GET /plugins/{id}/config` endpoint.) |
 
 ## Known limitations / possible next steps
 

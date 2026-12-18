@@ -67,6 +67,11 @@ module.exports = function registerLocationRoutes (router, getDb, recomputeStockA
     const { parent_id: parentId, site_id: siteId } = req.body || {}
     const loc = db().prepare('SELECT * FROM locations WHERE id = ?').get(req.params.id)
     if (!loc) return res.status(404).json({ error: 'not found' })
+    // Moving a storage space changes the hierarchy, so it needs an admin
+    // (#87). req.skPrincipal is unset when server security is off.
+    if (loc.type === 'storage_space' && req.skPrincipal && req.skPrincipal.permissions !== 'admin') {
+      return res.status(403).json({ error: 'moving a storage space requires admin access' })
+    }
 
     if (parentId) {
       const parent = db().prepare('SELECT * FROM locations WHERE id = ?').get(parentId)

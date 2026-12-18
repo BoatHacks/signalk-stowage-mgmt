@@ -112,6 +112,7 @@ export function LocationNode(props) {
   var items = resolvedItemsIn(app.data, loc.id);
   if (filter && filter.itemIds) items = items.filter(function (item) { return filter.itemIds.has(item.id); });
   var isContainer = loc.type === 'container';
+  var movable = isContainer || app.canMoveStorageSpaces;
   var mapped = loc.type === 'storage_space' && loc.svg_element_id;
   var collapsed = filtering ? false : app.collapsedLocationIds.has(loc.id);
   var summary = collapsed ? subtreeSummary(app.data, loc.id) : null;
@@ -123,7 +124,7 @@ export function LocationNode(props) {
     var draggedId = e.dataTransfer.getData('text/plain');
     var placementId = e.dataTransfer.getData('application/x-placement-id');
     if (!draggedId) return;
-    if (dragType === 'container') {
+    if (dragType === 'container' || dragType === 'storage_space') {
       if (draggedId === loc.id) return;
       app.moveContainer(draggedId, loc.id).catch(function () {});
     } else if (placementId) {
@@ -135,18 +136,18 @@ export function LocationNode(props) {
 
   return html`
     <div class="node" id=${'location-node-' + loc.id}>
-      <div class="node-header ${isContainer ? 'draggable-node' : ''} ${dragging ? 'dragging' : ''} ${isDropTarget ? 'drop-target' : ''}"
-           draggable=${isContainer ? 'true' : 'false'}
-           onDragStart=${isContainer ? function (e) {
+      <div class="node-header ${movable ? 'draggable-node' : ''} ${dragging ? 'dragging' : ''} ${isDropTarget ? 'drop-target' : ''}"
+           draggable=${movable}
+           onDragStart=${movable ? function (e) {
              e.stopPropagation();
              e.dataTransfer.effectAllowed = 'move';
              e.dataTransfer.setData('text/plain', loc.id);
-             e.dataTransfer.setData('application/x-drag-type', 'container');
+             e.dataTransfer.setData('application/x-drag-type', loc.type);
              setDragging(true);
              app.setDragActive(true);
-             app.setDragEntityType('container');
+             app.setDragEntityType(loc.type);
            } : null}
-           onDragEnd=${isContainer ? function () { setDragging(false); app.setDragActive(false); app.setDragEntityType(null); } : null}
+           onDragEnd=${movable ? function () { setDragging(false); app.setDragActive(false); app.setDragEntityType(null); } : null}
            onDragEnter=${function (e) { e.preventDefault(); }}
            onDragOver=${function (e) { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; setIsDropTarget(true); }}
            onDragLeave=${function () { setIsDropTarget(false); }}
@@ -163,7 +164,7 @@ export function LocationNode(props) {
           <${IconBtn} icon="edit" title="Rename" onClick=${function () { app.renameLocation(loc); }} />
           <${IconBtn} icon="qrcode" title="Print QR label" onClick=${function () { app.openLabelModal(loc, 'location'); }} />
           ${!isContainer ? html`<button type="button" title="Manually set the SVG area id this storage space maps to" onClick=${function () { app.setManualSvgId(loc); }}>ID</button>` : null}
-          ${isContainer ? html`<${IconBtn} icon="move" title="Move" onClick=${function () { app.openMoveModal('container', loc); }} />` : null}
+          ${movable ? html`<${IconBtn} icon="move" title="Move" onClick=${function () { app.openMoveModal(loc.type, loc); }} />` : null}
           <${IconBtn} icon="delete" title="Delete" danger=${true} onClick=${function () { app.deleteLocation(loc); }} />
         </${ChipActionsMenu}>
       </div>
