@@ -12,8 +12,9 @@ was renamed to `signalk-stowage-mgmt`.
 
 ### Added
 
-- A footer shows the logged-in user and permission level, a Log out link,
-  and the plugin version (#88). `GET /webapp-config` returns `version`.
+- The title bar shows the plugin version next to the title, and on the
+  right the logged-in user, permission level and a Log in / Log out button
+  (#88). `GET /webapp-config` returns `version`.
 
 ### Fixed
 

@@ -705,11 +705,12 @@ function App() {
   return html`
     <${AppCtx.Provider} value=${ctx}>
       <header>
-        <h1><img class="header-icon" src="assets/icons/icon-512.png" alt="Stowage Management" /><span class="header-title-text">Stowage Management</span></h1>
+        <h1><img class="header-icon" src="assets/icons/icon-512.png" alt="Stowage Management" /><span class="header-title-text">Stowage Management</span>${config.version ? html`<span class="header-version">${config.version}</span>` : null}</h1>
         <${SiteSwitcher} />
         <${SearchBox} />
         <${EditModeToggle} />
         <${ThemeToggle} />
+        <${HeaderUser} loginStatus=${loginStatus} />
       </header>
 
       <nav class="tabs">
@@ -724,8 +725,6 @@ function App() {
       <main>
         ${!loaded ? html`<p class="hint">Loading…</p>` : (selectedItemIdState[0] ? html`<${ItemDetailView} />` : activeTabView)}
       </main>
-
-      <${AppFooter} loginStatus=${loginStatus} version=${config.version} />
 
       <${NotStoredPanel} />
       <${SplitDropPanel} />
@@ -750,23 +749,23 @@ function App() {
 
 var USER_LEVEL_LABELS = { admin: 'Admin', readwrite: 'Read/Write', readonly: 'Read only' };
 
-// "Logged in as bruce (Read/Write) · Log out · Stowage Management 1.4.1" (#88).
-function AppFooter(props) {
+// Top right of the header: user, permission level and a Log in / Log out
+// button (#88). Shows nothing when server security is off.
+function HeaderUser(props) {
   var status = props.loginStatus;
-  var loggedIn = status && status.status === 'loggedIn' && status.username;
+  if (!status || status.authenticationRequired === false) return null;
+  var loggedIn = status.status === 'loggedIn' && status.username;
   function logOut() {
     api.logout().catch(function () {}).then(function () { window.location.href = '/admin/#/login'; });
   }
+  function logIn() { window.location.href = '/admin/#/login'; }
   return html`
-    <footer class="app-footer">
+    <div class="header-user">
       ${loggedIn ? html`
-        <span>Logged in as <strong>${status.username}</strong> (${USER_LEVEL_LABELS[status.userLevel] || status.userLevel})</span>
-        <span aria-hidden="true">·</span>
-        <button type="button" class="link-btn" onClick=${logOut}>Log out</button>
-        <span aria-hidden="true">·</span>
-      ` : null}
-      <span>Stowage Management${props.version ? ' ' + props.version : ''}</span>
-    </footer>
+        <span class="header-user-name">${status.username} <span class="header-user-level">(${USER_LEVEL_LABELS[status.userLevel] || status.userLevel})</span></span>
+        <button type="button" class="header-btn" onClick=${logOut}>Log out</button>
+      ` : html`<button type="button" class="header-btn" onClick=${logIn}>Log in</button>`}
+    </div>
   `;
 }
 
