@@ -58,7 +58,7 @@ test('viewing routes are readonly, routine edits readwrite', () => {
   for (const route of [
     'POST /items', 'PATCH /items/:id', 'PATCH /items/:id/thumbnail',
     'POST /items/:id/attachments', 'PATCH /items/:id/move', 'POST /locations',
-    'PATCH /locations/:id/move', 'POST /categories'
+    'PATCH /locations/:id/move', 'POST /categories', 'DELETE /items/:id'
   ]) {
     assert.strictEqual(levels[route], 'readwrite', route)
   }

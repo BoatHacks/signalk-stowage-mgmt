@@ -34,6 +34,11 @@ model — there's no shared standard this plugin has to conform to beyond
 being a well-behaved Signal K plugin (`registerWithRouter`, plugin
 schema, `getSelfPath`).
 
+`signalk-galley` (planned) reads and writes items from its backend through
+an in-process API that this plugin publishes as the PropertyValue
+`signalk-stowage-mgmt.api.v1` (issue #90, README's "In-process API for
+other plugins").
+
 ### 1.3 Terminology
 
 - **Storage space** — a named location that can contain containers, items,

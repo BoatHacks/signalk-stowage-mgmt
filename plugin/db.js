@@ -69,6 +69,7 @@ function initDb (dataDir) {
       acquired_date TEXT,
       price_paid REAL,
       unit TEXT,
+      transient INTEGER NOT NULL DEFAULT 0,
       created_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
 
@@ -164,6 +165,9 @@ function initDb (dataDir) {
   }
   if (!itemColumnsAfterRename.includes('unit')) {
     db.exec('ALTER TABLE items ADD COLUMN unit TEXT')
+  }
+  if (!itemColumnsAfterRename.includes('transient')) {
+    db.exec('ALTER TABLE items ADD COLUMN transient INTEGER NOT NULL DEFAULT 0')
   }
   if (itemColumnsAfterRename.includes('description')) {
     // Merge any existing description text into notes (description first,

@@ -429,6 +429,11 @@
                   "price_paid": {
                     "type": "number",
                     "nullable": true
+                  },
+                  "transient": {
+                    "type": "boolean",
+                    "default": false,
+                    "description": "Stored as 1 (true) or 0 in Item.transient."
                   }
                 }
               }
@@ -567,7 +572,8 @@
               }
             }
           }
-        }
+        },
+        "description": "Needs a Read/Write user when Signal K security is enabled."
       },
       "get": {
         "tags": [
@@ -2339,6 +2345,15 @@
             "type": "number",
             "nullable": true,
             "description": "Optional price paid for this item, no currency tracked."
+          },
+          "transient": {
+            "type": "integer",
+            "enum": [
+              0,
+              1
+            ],
+            "default": 0,
+            "description": "1 marks an item another plugin created as short-lived (signalk-galley's opened packs and cooked portions); that plugin deletes it when it reaches 0. Set on create only."
           },
           "site_quantities": {
             "type": "array",

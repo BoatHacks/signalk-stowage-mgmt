@@ -4,6 +4,8 @@ const { initDb } = require('./db')
 const { jsonBodyParser } = require('./jsonBody')
 const { withRouteAccess } = require('./routeAccess')
 const { publishStockAlerts } = require('./stockAlerts')
+const { createItemService } = require('./itemService')
+const { createApi, API_PROPERTY_NAME } = require('./api')
 const registerSiteRoutes = require('./routes/sites')
 const registerLocationRoutes = require('./routes/locations')
 const registerItemRoutes = require('./routes/items')
@@ -77,6 +79,15 @@ module.exports = function (app) {
     }
   }
 
+  const itemService = createItemService(() => db, () => dataDir, recomputeStockAlerts)
+  const api = createApi(itemService)
+
+  // Hands the in-process API to other plugins (issue #90). PropertyValues
+  // is shared across plugins, unlike the per-plugin copy of `app`.
+  function emitApi (value) {
+    if (typeof app.emitPropertyValue === 'function') app.emitPropertyValue(API_PROPERTY_NAME, value)
+  }
+
   plugin.start = function (options) {
     pluginOptions = options || {}
     dataDir = typeof app.getDataDirPath === 'function'
@@ -88,10 +99,12 @@ module.exports = function (app) {
     stockAlertsTimer = setInterval(recomputeStockAlerts, 60 * 60 * 1000)
     running = true
     registerTileExamplesProvider()
+    emitApi(api)
   }
 
   plugin.stop = function () {
     running = false
+    emitApi(null)
     if (stockAlertsTimer) {
       clearInterval(stockAlertsTimer)
       stockAlertsTimer = null
@@ -197,7 +210,7 @@ module.exports = function (app) {
 
     registerSiteRoutes(router, () => db, recomputeStockAlerts, () => pluginOptions)
     registerLocationRoutes(router, () => db, recomputeStockAlerts)
-    registerItemRoutes(router, () => db, () => dataDir, recomputeStockAlerts)
+    registerItemRoutes(router, () => db, () => dataDir, recomputeStockAlerts, itemService)
     registerFloorplanRoutes(router, () => db)
     registerCategoryRoutes(router, () => db)
     registerItemLogRoutes(router, () => db)
