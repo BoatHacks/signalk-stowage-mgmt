@@ -10,6 +10,24 @@ was renamed to `signalk-stowage-mgmt`.
 
 ## [Unreleased]
 
+### Added
+
+- The title bar shows the plugin version next to the title, and on the
+  right the logged-in user, permission level and a Log in / Log out button
+  (#88). `GET /webapp-config` returns `version`.
+
+### Fixed
+
+- Storage spaces can be moved in the inventory tree, by dragging or with the
+  Move button, like containers (#87). Before, a storage space could be
+  dragged but the drop sent no request.
+
+### Changed
+
+- With Signal K security enabled, moving a storage space needs an admin
+  user (#87); `PATCH /locations/:id/move` answers 403 for others. Containers
+  stay movable with Read/Write.
+
 ## [1.4.1] - 2026-12-12
 
 ### Changed

@@ -125,3 +125,31 @@ test('locations: 404s for unknown ids', async (t) => {
   assert.equal((await server.patch('/locations/nope/svg-mapping', {})).status, 404)
   assert.equal((await server.delete('/locations/nope')).status, 404)
 })
+
+test('locations: moving a storage space needs admin when security is on (#87)', async (t) => {
+  const crew = await startTestServer({ principal: { identifier: 'bruce', permissions: 'readwrite' } })
+  t.after(() => crew.close())
+
+  const salon = await (await crew.post('/locations', { name: 'Salon', type: 'storage_space' })).json()
+  const table = await (await crew.post('/locations', { name: 'Salon Table', type: 'storage_space', parent_id: salon.id })).json()
+  const settee = await (await crew.post('/locations', { name: 'Port settee', type: 'storage_space', parent_id: salon.id })).json()
+  const bag = await (await crew.post('/locations', { name: 'Bag', type: 'container', parent_id: salon.id })).json()
+
+  const denied = await crew.patch(`/locations/${settee.id}/move`, { parent_id: table.id })
+  assert.equal(denied.status, 403)
+  assert.match((await denied.json()).error, /admin/)
+
+  // Containers stay movable for read/write users.
+  const bagMove = await crew.patch(`/locations/${bag.id}/move`, { parent_id: table.id })
+  assert.equal(bagMove.status, 200)
+
+  const admin = await startTestServer({ principal: { identifier: 'tobi', permissions: 'admin' } })
+  t.after(() => admin.close())
+  const a = await (await admin.post('/locations', { name: 'Salon', type: 'storage_space' })).json()
+  const b = await (await admin.post('/locations', { name: 'Port settee', type: 'storage_space' })).json()
+  const moved = await admin.patch(`/locations/${b.id}/move`, { parent_id: a.id })
+  assert.equal(moved.status, 200)
+  const body = await moved.json()
+  assert.equal(body.id, b.id)
+  assert.equal(body.parent_id, a.id)
+})

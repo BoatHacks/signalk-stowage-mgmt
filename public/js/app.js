@@ -70,6 +70,9 @@ function App() {
     detailPageSections: ['placements', 'floorplan', 'history', 'properties', 'attachments']
   });
   var config = configState[0], setConfig = configState[1];
+  // Signal K's /skServer/loginStatus, or null until it loads or if it fails.
+  var loginStatusState = useState(null);
+  var loginStatus = loginStatusState[0];
   var toastState = useState(null);
   var toastMessage = toastState[0], setToastMessage = toastState[1];
   var dragActiveState = useState(false);
@@ -160,6 +163,10 @@ function App() {
       .catch(function (err) { showToast(err.message); })
       .then(function () { fetchInFlightRef.current = false; });
     return fetchPromiseRef.current;
+  }, []);
+
+  useEffect(function () {
+    api.getLoginStatus().then(loginStatusState[1]).catch(function () {});
   }, []);
 
   useEffect(function () {
@@ -354,8 +361,14 @@ function App() {
     if (kept.length !== selectedChipKeys.size) setSelectedChipKeys(new Set(kept));
   }, [activeTab, collapsedLocationIds, data, searchQueryState[0], selectedChipKeys]);
 
+  // Moving a storage space is admin-only when security is on (#87). If the
+  // login status can't be read, the button shows and the server decides.
+  var canMoveStorageSpaces = !loginStatus || loginStatus.authenticationRequired === false ||
+    (loginStatus.status === 'loggedIn' && loginStatus.userLevel === 'admin');
+
   var ctx = {
     data: viewData,
+    canMoveStorageSpaces: canMoveStorageSpaces,
     allData: data,
     sites: data.sites,
     multiSite: multiSite,
@@ -692,11 +705,12 @@ function App() {
   return html`
     <${AppCtx.Provider} value=${ctx}>
       <header>
-        <h1><img class="header-icon" src="assets/icons/icon-512.png" alt="Stowage Management" /><span class="header-title-text">Stowage Management</span></h1>
+        <h1><img class="header-icon" src="assets/icons/icon-512.png" alt="Stowage Management" /><span class="header-title-text">Stowage Management</span>${config.version ? html`<span class="header-version">${config.version}</span>` : null}</h1>
         <${SiteSwitcher} />
         <${SearchBox} />
         <${EditModeToggle} />
         <${ThemeToggle} />
+        <${HeaderUser} loginStatus=${loginStatus} />
       </header>
 
       <nav class="tabs">
@@ -730,6 +744,28 @@ function App() {
       <${PrintLabelsModal} />
       <${SitesModal} />
     </${AppCtx.Provider}>
+  `;
+}
+
+var USER_LEVEL_LABELS = { admin: 'Admin', readwrite: 'Read/Write', readonly: 'Read only' };
+
+// Top right of the header: user, permission level and a Log in / Log out
+// button (#88). Shows nothing when server security is off.
+function HeaderUser(props) {
+  var status = props.loginStatus;
+  if (!status || status.authenticationRequired === false) return null;
+  var loggedIn = status.status === 'loggedIn' && status.username;
+  function logOut() {
+    api.logout().catch(function () {}).then(function () { window.location.href = '/admin/#/login'; });
+  }
+  function logIn() { window.location.href = '/admin/#/login'; }
+  return html`
+    <div class="header-user">
+      ${loggedIn ? html`
+        <span class="header-user-name">${status.username} <span class="header-user-level">(${USER_LEVEL_LABELS[status.userLevel] || status.userLevel})</span></span>
+        <button type="button" class="header-btn" onClick=${logOut}>Log out</button>
+      ` : html`<button type="button" class="header-btn" onClick=${logIn}>Log in</button>`}
+    </div>
   `;
 }
 

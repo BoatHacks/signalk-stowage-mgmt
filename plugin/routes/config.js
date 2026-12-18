@@ -8,6 +8,8 @@
 // sunrise/sunset/dusk/night for environment.sun; anything other than "day"
 // for environment.mode) is treated as dark, protecting night vision from
 // dusk through dawn, not just once it's fully dark.
+const { version: PLUGIN_VERSION } = require('../../package.json')
+
 const SUN_DARK_PHASES = new Set(['dawn', 'sunrise', 'sunset', 'dusk', 'night'])
 
 const DEFAULT_DETAIL_PAGE_SECTIONS = ['placements', 'floorplan', 'history', 'properties', 'attachments']
@@ -57,6 +59,7 @@ module.exports = function registerConfigRoutes (router, app, getOptions) {
   router.get('/webapp-config', (req, res) => {
     const options = getOptions() || {}
     res.json({
+      version: PLUGIN_VERSION,
       autoTheme: !!options.autoTheme,
       themeRecommendation: computeThemeRecommendation(),
       dynamicQuantityScale: !!options.dynamicQuantityScale,

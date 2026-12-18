@@ -111,6 +111,13 @@ export const api = {
   attachmentUrl: function (itemId, attachmentId) { return BASE + '/items/' + itemId + '/attachments/' + attachmentId; },
   exportSnapshot: function () { return get('/export'); },
   getConfig: function () { return get('/webapp-config'); },
+  // Signal K server routes, outside the plugin's BASE.
+  getLoginStatus: async function () {
+    var res = await fetch('/skServer/loginStatus');
+    if (!res.ok) throw new Error(res.status + ' ' + res.statusText);
+    return res.json();
+  },
+  logout: function () { return fetch('/signalk/v1/auth/logout', { method: 'PUT' }); },
   importSnapshot: function (payload, mode) { return post('/import', mode ? { ...payload, mode: mode } : payload); },
 
   // Categories

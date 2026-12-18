@@ -1372,6 +1372,8 @@ select {
   .header-title-text { display: none; }
   .edit-mode-toggle { order: 2; }
   .theme-toggle { order: 3; }
+  .header-user { order: 4; margin-left: 0; }
+  .header-user-level { display: none; }
 
   .search-box {
     order: 5;
@@ -1716,3 +1718,31 @@ select {
 .site-add-row input { flex: 1; }
 .site-target-row { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
 .site-target-name { min-width: 90px; }
+
+/* Header: plugin version next to the title, user and Log in/out on the
+   right (#88). */
+.header-version {
+  margin-left: 8px;
+  font-size: 11px;
+  font-weight: 400;
+  opacity: 0.6;
+}
+.header-user {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.header-user-level { opacity: 0.6; }
+.header-btn {
+  background: transparent;
+  border: 1px solid rgba(255,255,255,0.35);
+  color: var(--header-text);
+  border-radius: 6px;
+  padding: 6px 10px;
+  font-size: 13px;
+  cursor: pointer;
+}
+.header-btn:hover { background: rgba(255,255,255,0.12); }
