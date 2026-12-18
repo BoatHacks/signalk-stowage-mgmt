@@ -10,6 +10,8 @@ was renamed to `signalk-stowage-mgmt`.
 
 ## [Unreleased]
 
+## [1.4.3] - 2026-12-18
+
 ### Added
 
 - In-process API for other plugins in the same server, published with
