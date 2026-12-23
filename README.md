@@ -355,6 +355,10 @@ all. This is unrelated to the Floorplan tab's own "Edit"/"Save" toggle
 - The Inventory tab's "Export to CSV" downloads an itemized list for
   insurance claims: one row per item and location, with price paid and
   acquired date.
+- "Export PDF" prints a valuation list, the shopping list or the inventory
+  tree; choose "Save as PDF" in the browser's print dialog. Pick categories
+  in the dialog, or select items in Edit mode and use the Export PDF button
+  in the selection toolbar. PDF attachments are listed by name only.
 - Expiration status isn't tracked in the Store Log.
 
 **Store Log (tab):**

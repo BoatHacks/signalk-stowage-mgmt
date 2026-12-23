@@ -18,6 +18,10 @@ was renamed to `signalk-stowage-mgmt`.
 - "Export to CSV" on the Inventory tab (#69): one row per item and location
   with categories, quantity, price paid, acquired and expiry dates and notes.
   With multiple sites on it has a site column and follows the site switcher.
+- "Export PDF" (#69), printed through the browser: a valuation list (index of
+  all items, then a page or more per item with photo, details and image
+  attachments), the shopping list or the inventory tree. Limit it by category,
+  or select items in Edit mode and export exactly those.
 
 ### Fixed
 

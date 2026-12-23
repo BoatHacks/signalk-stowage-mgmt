@@ -416,6 +416,9 @@ export function ExportModal() {
         `}
         <textarea class="notes-textarea export-textarea" readonly value=${app.exportModalContent}></textarea>
         <div class="modal-footer">
+          ${app.exportPrintKind && html`
+            <button type="button" onClick=${function () { app.openPrintExport(app.exportPrintKind, null, app.exportCategoryIds); }}>Export PDF</button>
+          `}
           <button type="button" class="primary-btn" onClick=${copy}>Copy to Clipboard</button>
         </div>
       </div>

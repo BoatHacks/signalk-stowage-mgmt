@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {
   childLocations, itemsIn, formatBytes, isSplit, resolvedItemsIn, descendantIds,
   pathToRoot, ancestorIds, locationHasAnyItems, isUnderstocked, deriveNameFromSvgElementId,
-  buildInventoryMarkdown, extractSourceFromNotes, buildShoppingListMarkdown, shoppingListCategories, buildValuationCsv,
+  buildInventoryMarkdown, extractSourceFromNotes, buildShoppingListMarkdown, shoppingListCategories, buildValuationCsv, exportFilter, exportEntries,
   isExpiringSoon, daysUntil, expiringStatusText, subtreeSummary, defaultPlacementFor, quantityStepsFor,
   locationHasFloorplanMapping, itemHasFloorplanMapping, itemFloorplanTargets, itemMatchesQuery, filterQuery,
   resolveDetailPageSections, DETAIL_PAGE_SECTIONS, anyItemHasPhoto, settleAll, settleLimited,
@@ -670,4 +670,20 @@ test('buildValuationCsv: site column, and only the selected site\'s rows', () =>
   assert.match(all, /Sail,,Boat,,1,/)
   assert.match(all, /Sail,,Shed,Rack,2,/)
   assert.doesNotMatch(buildValuationCsv(data, { site: shoppingSites[0], sites: shoppingSites }), /Boat/)
+})
+
+test('exportFilter: a selection picks single placements and overrides categories', () => {
+  const data = makeData({
+    locations: [{ id: 'a', name: 'Bow', parent_id: null, type: 'storage_space' }, { id: 'b', name: 'Aft', parent_id: null, type: 'storage_space' }],
+    items: [
+      { id: '1', name: 'Fuse', actual_quantity: 3, categories: [], placements: [{ id: 'p1', location_id: 'a', quantity: 1 }, { id: 'p2', location_id: 'b', quantity: 2 }] },
+      { id: '2', name: 'Rope', actual_quantity: 1, location_id: 'b', categories: [{ id: 'c', name: 'Deck' }] }
+    ]
+  })
+  const include = exportFilter(data, { keys: new Set(['1:p2']), categoryIds: ['c'] })
+  assert.deepEqual(exportEntries(data, include).map((e) => [e.item.name, e.places.map((p) => p.path)]), [['Fuse', ['Aft']]])
+  const tree = buildInventoryMarkdown(data, include)
+  assert.match(tree, /Aft/)
+  assert.doesNotMatch(tree, /Bow|Rope/)
+  assert.deepEqual(exportEntries(data, exportFilter(data, { categoryIds: ['c'] })).map((e) => e.item.name), ['Rope'])
 })

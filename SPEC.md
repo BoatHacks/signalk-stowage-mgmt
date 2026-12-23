@@ -275,6 +275,16 @@ Stock Alerts, Store Log. Design constraints:
 - Comma separator, decimal point, UTF-8 with BOM. A selected site limits the
   rows to that site.
 
+### 6.5 PDF export (#69)
+
+- Valuation list, shopping list and inventory tree, printed through the
+  browser ("Save as PDF"), no PDF library.
+- Limited by category, or to exactly the items selected in Edit mode; a
+  selected site limits all three.
+- Valuation list: index of all items, then each item on its own page(s) with
+  photo, quantity, categories, location, price paid, acquired date, notes,
+  attachment names and image attachments.
+
 ## 7. Persistence
 
 Everything in §3 except attachment file bytes lives in one SQLite database

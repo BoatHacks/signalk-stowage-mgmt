@@ -51,6 +51,7 @@ export function InventoryTab() {
         <button type="button" onClick=${function () { app.openExportModal('inventory'); }}>Export as Markdown</button>
         <button type="button" onClick=${function () { app.exportSnapshot().catch(function () {}); }}>Export to JSON</button>
         <button type="button" onClick=${app.exportCsv}>Export to CSV</button>
+        <button type="button" onClick=${function () { app.openPrintExport('valuation'); }}>Export PDF</button>
         <button type="button" onClick=${function () { startImport('replace'); }}>Import from JSON</button>
         <button type="button" onClick=${function () { startImport('merge'); }}>Merge from JSON</button>
         <input ref=${importFileRef} type="file" accept="application/json,.json" hidden onChange=${handleImportFile} />
@@ -65,6 +66,10 @@ export function InventoryTab() {
           <button type="button" disabled=${app.bulkActionPending}
                   onClick=${function () { app.openMoveModal('bulk-items', { id: 'bulk-move', name: app.selectedChipKeys.size + ' items' }); }}>
             Move
+          </button>
+          <button type="button" disabled=${app.bulkActionPending}
+                  onClick=${function () { app.openPrintExport('valuation', app.selectedChipKeys); }}>
+            Export PDF
           </button>
           <button type="button" disabled=${app.bulkActionPending} onClick=${app.openBulkCategoryModal}>
             Add category

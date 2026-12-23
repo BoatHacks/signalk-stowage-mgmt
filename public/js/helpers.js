@@ -398,15 +398,26 @@ function itemMarkdownLine(view) {
   return '- ' + view.name + ' \u2014 ' + qtyPart;
 }
 
-export function buildInventoryMarkdown(data) {
+export function buildInventoryMarkdown(data, include) {
   var lines = [];
 
+  function chipsIn(locationId) {
+    return resolvedItemsIn(data, locationId).filter(function (view) {
+      return !include || include(view, view.placementId, locationId);
+    });
+  }
+
+  function hasChips(loc) {
+    return chipsIn(loc.id).length > 0 || childLocations(data, loc.id).some(hasChips);
+  }
+
   function renderLocation(loc, depth) {
+    if (include && !hasChips(loc)) return;
     var headingLevel = Math.min(depth, 6);
     var marker = loc.type === 'container' ? 'C' : 'S';
     lines.push('#'.repeat(headingLevel) + ' ' + loc.name + ' *' + marker + '*');
     lines.push('');
-    var items = resolvedItemsIn(data, loc.id);
+    var items = chipsIn(loc.id);
     items.forEach(function (item) { lines.push(itemMarkdownLine(item)); });
     if (items.length) lines.push('');
     childLocations(data, loc.id).forEach(function (child) { renderLocation(child, depth + 1); });
@@ -416,7 +427,8 @@ export function buildInventoryMarkdown(data) {
   topLevel.forEach(function (loc) { renderLocation(loc, 1); });
 
   var orphanedContainers = childLocations(data, null).filter(function (l) { return l.type === 'container'; });
-  var unassignedItems = resolvedItemsIn(data, null);
+  var unassignedItems = chipsIn(null);
+  if (include) orphanedContainers = orphanedContainers.filter(hasChips);
   if (orphanedContainers.length || unassignedItems.length) {
     lines.push('# Not Stored');
     lines.push('');
@@ -470,18 +482,64 @@ function shoppingSections(data, options) {
 // Categories that occur on the shopping list, for the export filter.
 // The id '' stands for items without a category.
 export function shoppingListCategories(data, options) {
+  return categoriesOf([].concat.apply([], shoppingSections(data, options).map(function (section) { return section.items; })));
+}
+
+export function categoriesOf(items) {
   var names = new Map();
   var uncategorized = false;
-  shoppingSections(data, options).forEach(function (section) {
-    section.items.forEach(function (item) {
-      if (!item.categories || !item.categories.length) uncategorized = true;
-      else item.categories.forEach(function (c) { names.set(c.id, c.name); });
-    });
+  items.forEach(function (item) {
+    if (!item.categories || !item.categories.length) uncategorized = true;
+    else item.categories.forEach(function (c) { names.set(c.id, c.name); });
   });
   var list = Array.from(names, function (entry) { return { id: entry[0], name: entry[1] }; })
     .sort(function (a, b) { return a.name.localeCompare(b.name); });
   if (uncategorized) list.push({ id: '', name: 'Uncategorized' });
   return list;
+}
+
+function inCategories(item, wanted) {
+  if (!item.categories || !item.categories.length) return wanted.has('');
+  return item.categories.some(function (c) { return wanted.has(c.id); });
+}
+
+// Which chips (an item, or one placement of a split item) go into an export.
+// keys are the Inventory tab's selection keys and take precedence over
+// categoryIds; site limits to chips stored there.
+export function exportFilter(data, options) {
+  var keys = options.keys;
+  var wanted = options.categoryIds && options.categoryIds.length ? new Set(options.categoryIds) : null;
+  var site = options.site;
+  var vessel = (options.sites || []).find(function (s) { return s.is_vessel; });
+  var locations = new Map(data.locations.map(function (l) { return [l.id, l]; }));
+  return function (item, placementId, locationId) {
+    if (site) {
+      var location = locations.get(locationId);
+      if (((location && location.site_id) || (vessel && vessel.id)) !== site.id) return false;
+    }
+    if (keys) return keys.has(item.id + ':' + (placementId || ''));
+    return !wanted || inCategories(item, wanted);
+  };
+}
+
+// Items with the places (location and quantity) that pass include, by name.
+export function exportEntries(data, include, sites) {
+  var vessel = (sites || []).find(function (s) { return s.is_vessel; });
+  var locations = new Map(data.locations.map(function (l) { return [l.id, l]; }));
+  var entries = [];
+  data.items.forEach(function (item) {
+    var all = isSplit(item)
+      ? item.placements.map(function (p) { return { id: p.id, locationId: p.location_id, quantity: p.quantity }; })
+      : [{ id: null, locationId: item.location_id, quantity: item.actual_quantity }];
+    var places = all.filter(function (p) { return !include || include(item, p.id, p.locationId); }).map(function (p) {
+      var location = locations.get(p.locationId);
+      var siteId = (location && location.site_id) || (vessel && vessel.id);
+      var site = (sites || []).find(function (s) { return s.id === siteId; });
+      return { path: location ? pathToRoot(data, location.id) : '', site: site ? site.name : '', quantity: p.quantity };
+    });
+    if (places.length) entries.push({ item: item, places: places });
+  });
+  return entries.sort(function (a, b) { return a.item.name.localeCompare(b.item.name); });
 }
 
 // Shop headings and item lines for one section.
@@ -527,10 +585,7 @@ export function buildShoppingListMarkdown(data, categoryIds, options) {
     var wanted = new Set(categoryIds);
     var selected = shoppingListCategories(data, options).filter(function (c) { return wanted.has(c.id); });
     sections.forEach(function (section) {
-      section.items = section.items.filter(function (item) {
-        if (!item.categories || !item.categories.length) return wanted.has('');
-        return item.categories.some(function (c) { return wanted.has(c.id); });
-      });
+      section.items = section.items.filter(function (item) { return inCategories(item, wanted); });
     });
     if (selected.length) lines.push('Categories: ' + selected.map(function (c) { return c.name; }).join(', '), '');
   }
@@ -562,43 +617,29 @@ function csvCell(value) {
 // One row per item and location. sites is empty while multiple sites is off;
 // site limits the rows to that site.
 export function buildValuationCsv(data, options) {
-  var site = options && options.site;
   var sites = (options && options.sites) || [];
-  var vessel = sites.find(function (s) { return s.is_vessel; });
-  var locations = new Map(data.locations.map(function (l) { return [l.id, l]; }));
-
+  var include = exportFilter(data, { site: options && options.site, sites: sites });
   var rows = [];
-  data.items.forEach(function (item) {
-    var places = isSplit(item)
-      ? item.placements.map(function (p) { return { locationId: p.location_id, quantity: p.quantity }; })
-      : [{ locationId: item.location_id, quantity: item.actual_quantity }];
-    places.forEach(function (place) {
-      var location = locations.get(place.locationId);
-      var siteId = (location && location.site_id) || (vessel && vessel.id);
-      if (site && siteId !== site.id) return;
-      var rowSite = sites.find(function (s) { return s.id === siteId; });
-      rows.push({
-        name: item.name,
-        location: location ? pathToRoot(data, location.id) : '',
-        cells: [
-          item.name,
-          (item.categories || []).map(function (c) { return c.name; }).sort().join('; ')
-        ].concat(sites.length ? [rowSite ? rowSite.name : ''] : [], [
-          location ? pathToRoot(data, location.id) : '',
-          place.quantity,
-          item.price_paid === null || item.price_paid === undefined ? '' : item.price_paid.toFixed(2),
-          item.acquired_date,
-          item.expires_at,
-          item.notes
-        ])
-      });
+  exportEntries(data, include, sites).forEach(function (entry) {
+    var item = entry.item;
+    entry.places.slice().sort(function (a, b) { return a.path.localeCompare(b.path); }).forEach(function (place) {
+      rows.push([
+        item.name,
+        (item.categories || []).map(function (c) { return c.name; }).sort().join('; ')
+      ].concat(sites.length ? [place.site] : [], [
+        place.path,
+        place.quantity,
+        item.price_paid === null || item.price_paid === undefined ? '' : item.price_paid.toFixed(2),
+        item.acquired_date,
+        item.expires_at,
+        item.notes
+      ]));
     });
   });
-  rows.sort(function (a, b) { return a.name.localeCompare(b.name) || a.location.localeCompare(b.location); });
 
   var header = ['Name', 'Categories'].concat(sites.length ? ['Site'] : [],
     ['Location', 'Quantity', 'Price paid', 'Acquired', 'Expires', 'Notes']);
-  return [header].concat(rows.map(function (r) { return r.cells; }))
+  return [header].concat(rows)
     .map(function (cells) { return cells.map(csvCell).join(','); })
     .join('\r\n') + '\r\n';
 }

@@ -15,6 +15,7 @@ import { PhotoModal } from './app-photo-modal.js';
 import { LocationAssignModal, MoveModal } from './app-floorplan-modals.js';
 import { SplitModal } from './app-split-modal.js';
 import { LabelModal, PrintLabelsModal } from './app-label-modals.js';
+import { PrintExportModal } from './app-print.js';
 import { SiteSwitcher, SitesModal } from './app-sites.js';
 import { buildInventoryMarkdown, buildShoppingListMarkdown, shoppingListCategories, buildValuationCsv, ancestorIds, isSplit, settleLimited, visibleChipKeys, filterQuery, retainFailedKeys, filterDataBySite } from './helpers.js';
 import { getPreferredTheme, applyTheme } from './theme.js';
@@ -100,6 +101,8 @@ function App() {
   var exportModalContentState = useState(null);
   // Selected category ids while the shopping list export is open, else null.
   var shoppingFilterState = useState(null);
+  var exportKindState = useState(null);
+  var printExportState = useState(null); // { kind, keys, categoryIds }
   var locateTargetState = useState(null);
   var locatePopupItemState = useState(null);
   var labelModalTargetState = useState(null);
@@ -595,12 +598,15 @@ function App() {
       : exportModalContentState[0],
     exportCategories: shoppingFilterState[0] ? shoppingListCategories(data, siteOptions) : [],
     exportCategoryIds: shoppingFilterState[0] || [],
+    // What the print dialog should start on; null for the Store Log exports.
+    exportPrintKind: shoppingFilterState[0] ? 'shopping' : exportKindState[0] === 'inventory' ? 'inventory' : null,
     toggleExportCategory: function (id) {
       shoppingFilterState[1](function (ids) {
         return ids.indexOf(id) === -1 ? ids.concat(id) : ids.filter(function (x) { return x !== id; });
       });
     },
     openExportModal: function (kind, payload) {
+      exportKindState[1](kind);
       if (kind === 'shopping') { shoppingFilterState[1]([]); return; }
       var text;
       if (kind === 'storelog-individual' || kind === 'storelog-aggregate' || kind === 'storelog-target' || kind === 'storelog-splits' || kind === 'storelog-predictions') {
@@ -608,6 +614,14 @@ function App() {
       } else text = buildInventoryMarkdown(data);
       exportModalContentState[1](text);
     },
+    printExport: printExportState[0],
+    // With keys (the Inventory selection) exactly those chips are exported.
+    openPrintExport: function (kind, keys, categoryIds) {
+      exportModalContentState[1](null);
+      shoppingFilterState[1](null);
+      printExportState[1]({ kind: kind, keys: keys ? new Set(keys) : null, categoryIds: categoryIds });
+    },
+    closePrintExport: function () { printExportState[1](null); },
     closeExportModal: function () { exportModalContentState[1](null); shoppingFilterState[1](null); },
 
     getItemLog: function (start, end, itemId) {
@@ -741,6 +755,7 @@ function App() {
       <${MoveModal} />
       <${SplitModal} />
       <${ExportModal} />
+      <${PrintExportModal} />
       <${LabelModal} />
       <${PrintLabelsModal} />
       <${SitesModal} />

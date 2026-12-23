@@ -1194,6 +1194,32 @@ select {
 
 .export-categories label { cursor: pointer; }
 
+/* ---------- PDF export (printed through the browser) ---------- */
+.print-area {
+  background: #fff;
+  color: #000;
+  padding: 16px;
+  max-height: 50vh;
+  overflow: auto;
+  overflow-wrap: break-word;
+}
+.print-area a { color: #000; }
+.print-index { width: 100%; border-collapse: collapse; }
+.print-index th, .print-index td { border-bottom: 1px solid #ccc; padding: 3px 6px; text-align: left; vertical-align: top; }
+.print-item { border-top: 1px solid #ccc; margin-top: 16px; }
+.print-item dt { font-weight: bold; margin-top: 6px; }
+.print-item dd { margin: 0; }
+.print-notes { white-space: pre-wrap; }
+.print-photo { float: right; max-width: 200px; margin: 0 0 8px 12px; }
+.print-attachment { display: block; clear: both; max-width: 100%; max-height: 220mm; margin-top: 12px; page-break-inside: avoid; }
+
+@media print {
+  .print-controls { display: none !important; }
+  .print-area { max-height: none; overflow: visible; padding: 0; }
+  .print-item { border-top: none; margin-top: 0; page-break-before: always; }
+  body { background: #fff; }
+}
+
 /* ---------- floorplan contents panel (display-mode area click) ---------- */
 
 .floorplan-contents-panel {
