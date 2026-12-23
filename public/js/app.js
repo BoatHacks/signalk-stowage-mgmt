@@ -16,7 +16,7 @@ import { LocationAssignModal, MoveModal } from './app-floorplan-modals.js';
 import { SplitModal } from './app-split-modal.js';
 import { LabelModal, PrintLabelsModal } from './app-label-modals.js';
 import { SiteSwitcher, SitesModal } from './app-sites.js';
-import { buildInventoryMarkdown, buildShoppingListMarkdown, ancestorIds, isSplit, settleLimited, visibleChipKeys, filterQuery, retainFailedKeys, filterDataBySite } from './helpers.js';
+import { buildInventoryMarkdown, buildShoppingListMarkdown, shoppingListCategories, buildValuationCsv, ancestorIds, isSplit, settleLimited, visibleChipKeys, filterQuery, retainFailedKeys, filterDataBySite } from './helpers.js';
 import { getPreferredTheme, applyTheme } from './theme.js';
 import { parseLocationParam, parseItemParam } from './qr-label.js';
 import { hashForState, parseHash } from './hash-router.js';
@@ -98,6 +98,8 @@ function App() {
   var splitModalState = useState(null);
   var locationAssignSvgElementIdState = useState(null);
   var exportModalContentState = useState(null);
+  // Selected category ids while the shopping list export is open, else null.
+  var shoppingFilterState = useState(null);
   var locateTargetState = useState(null);
   var locatePopupItemState = useState(null);
   var labelModalTargetState = useState(null);
@@ -329,6 +331,19 @@ function App() {
     ? (data.sites.find(function (s) { return s.id === activeSiteIdState[0]; }) || null)
     : null;
   var viewData = filterDataBySite(data, activeSite ? activeSite.id : null);
+
+  var siteOptions = { site: activeSite, sites: multiSite ? data.sites : [] };
+
+  function downloadFile(name, content, type) {
+    var url = URL.createObjectURL(new Blob([content], { type: type }));
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  }
 
   function setActiveSiteId(id) {
     activeSiteIdState[1](id || null);
@@ -575,16 +590,25 @@ function App() {
     openLocationAssignModal: function (svgElementId) { locationAssignSvgElementIdState[1](svgElementId); },
     closeLocationAssignModal: function () { locationAssignSvgElementIdState[1](null); },
 
-    exportModalContent: exportModalContentState[0],
+    exportModalContent: shoppingFilterState[0]
+      ? buildShoppingListMarkdown(data, shoppingFilterState[0], siteOptions)
+      : exportModalContentState[0],
+    exportCategories: shoppingFilterState[0] ? shoppingListCategories(data, siteOptions) : [],
+    exportCategoryIds: shoppingFilterState[0] || [],
+    toggleExportCategory: function (id) {
+      shoppingFilterState[1](function (ids) {
+        return ids.indexOf(id) === -1 ? ids.concat(id) : ids.filter(function (x) { return x !== id; });
+      });
+    },
     openExportModal: function (kind, payload) {
+      if (kind === 'shopping') { shoppingFilterState[1]([]); return; }
       var text;
-      if (kind === 'shopping') text = buildShoppingListMarkdown(data);
-      else if (kind === 'storelog-individual' || kind === 'storelog-aggregate' || kind === 'storelog-target' || kind === 'storelog-splits' || kind === 'storelog-predictions') {
+      if (kind === 'storelog-individual' || kind === 'storelog-aggregate' || kind === 'storelog-target' || kind === 'storelog-splits' || kind === 'storelog-predictions') {
         text = buildStoreLogMarkdown(kind, payload);
       } else text = buildInventoryMarkdown(data);
       exportModalContentState[1](text);
     },
-    closeExportModal: function () { exportModalContentState[1](null); },
+    closeExportModal: function () { exportModalContentState[1](null); shoppingFilterState[1](null); },
 
     getItemLog: function (start, end, itemId) {
       return api.getItemLog(start, end, itemId, itemId || !activeSite ? null : activeSite.id);
@@ -593,17 +617,15 @@ function App() {
     // backup / restore
     exportSnapshot: function () {
       return api.exportSnapshot().then(function (snapshot) {
-        var blob = new Blob([JSON.stringify(snapshot, null, 2)], { type: 'application/json' });
-        var url = URL.createObjectURL(blob);
-        var a = document.createElement('a');
         var stamp = new Date().toISOString().slice(0, 10);
-        a.href = url;
-        a.download = 'stowage-export-' + stamp + '.json';
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-        URL.revokeObjectURL(url);
+        downloadFile('stowage-export-' + stamp + '.json', JSON.stringify(snapshot, null, 2), 'application/json');
       }).catch(function (err) { showToast(err.message); });
+    },
+    exportCsv: function () {
+      var stamp = new Date().toISOString().slice(0, 10);
+      // The BOM makes Excel read the file as UTF-8.
+      var csv = '\ufeff' + buildValuationCsv(data, siteOptions);
+      downloadFile('stowage-inventory-' + stamp + '.csv', csv, 'text/csv;charset=utf-8');
     },
     importSnapshot: function (payload, mode) {
       return act(function () { return api.importSnapshot(payload, mode); }).then(function (result) {

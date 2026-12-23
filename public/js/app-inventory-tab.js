@@ -50,6 +50,7 @@ export function InventoryTab() {
         <${IconBtn} icon="add-cabinet" title="Add storage space" onClick=${function () { app.addStorageSpace(); }} />
         <button type="button" onClick=${function () { app.openExportModal('inventory'); }}>Export as Markdown</button>
         <button type="button" onClick=${function () { app.exportSnapshot().catch(function () {}); }}>Export to JSON</button>
+        <button type="button" onClick=${app.exportCsv}>Export to CSV</button>
         <button type="button" onClick=${function () { startImport('replace'); }}>Import from JSON</button>
         <button type="button" onClick=${function () { startImport('merge'); }}>Merge from JSON</button>
         <input ref=${importFileRef} type="file" accept="application/json,.json" hidden onChange=${handleImportFile} />

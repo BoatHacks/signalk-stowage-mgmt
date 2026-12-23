@@ -347,7 +347,14 @@ all. This is unrelated to the Floorplan tab's own "Edit"/"Save" toggle
   `source: West Marine`) — it can be on its own line alongside other
   notes text, and matching is case-insensitive. Items without a `source:`
   line are grouped under "No Shop Specified". Within each shop's group,
-  items are sorted by category.
+  items are sorted by category. The export dialog has a checkbox per
+  category on the list (plus "Uncategorized"); check e.g. only "Food" to
+  export just the groceries. With nothing checked, everything is listed.
+  With multiple sites on, the list covers the selected site, or has a
+  section per site under "All sites".
+- The Inventory tab's "Export to CSV" downloads an itemized list for
+  insurance claims: one row per item and location, with price paid and
+  acquired date.
 - Expiration status isn't tracked in the Store Log.
 
 **Store Log (tab):**

@@ -10,6 +10,22 @@ was renamed to `signalk-stowage-mgmt`.
 
 ## [Unreleased]
 
+### Added
+
+- The shopping list export has a checkbox per category present on the list
+  (plus "Uncategorized"). Checking some limits the export to items in any of
+  them.
+- "Export to CSV" on the Inventory tab (#69): one row per item and location
+  with categories, quantity, price paid, acquired and expiry dates and notes.
+  With multiple sites on it has a site column and follows the site switcher.
+
+### Fixed
+
+- The shopping list export now follows the selected site's quantities and
+  targets, and under "All sites" lists each site separately (#83).
+- The Stock Alerts tab of a site now shows items that have a target there but
+  no stock there (#83).
+
 ## [1.4.0] - 2026-10-26
 
 ### Added

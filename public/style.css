@@ -1185,6 +1185,15 @@ select {
   white-space: pre;
 }
 
+.export-categories {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin: 0 0 10px;
+}
+
+.export-categories label { cursor: pointer; }
+
 /* ---------- floorplan contents panel (display-mode area click) ---------- */
 
 .floorplan-contents-panel {

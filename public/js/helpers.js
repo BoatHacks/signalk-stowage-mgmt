@@ -332,6 +332,16 @@ export function isUnderstockedAt(item, site) {
   return target !== null && target !== undefined && siteQuantity(item, site.id) < target;
 }
 
+// Items a site has to do with: stock held there, or a target for it. Matches
+// itemsForSite in plugin/stockAlerts.js.
+export function atSite(items, site) {
+  if (!site) return items;
+  return items.filter(function (item) {
+    return (item.site_quantities || []).some(function (q) { return q.site_id === site.id; }) ||
+      (item.site_targets || []).some(function (t) { return t.site_id === site.id; });
+  });
+}
+
 export var EXPIRING_WINDOW_DAYS = 14;
 
 // Whole-days difference between today (local midnight) and a "YYYY-MM-DD"
@@ -429,26 +439,53 @@ function categorySortKey(item) {
   return names.length ? names[0].toLowerCase() : '\uffff';
 }
 
-export function buildShoppingListMarkdown(data) {
+function shoppingListItems(data, site) {
   // Expiring items go on the list even if they're otherwise fully
   // stocked — soon they won't be, so they need replacing. For the
   // purposes of this list they're treated as if 0 were on hand, so the
   // amount to buy is the full target (falling back to whatever's on
   // hand today if there's no target set to size the replacement by).
-  var understockedItems = data.items.filter(isUnderstocked);
-  var expiringItems = data.items.filter(isExpiringSoon);
+  var items = !site ? data.items : atSite(data.items, site).map(function (item) {
+    return Object.assign({}, item, { actual_quantity: siteQuantity(item, site.id), target_quantity: siteTarget(item, site) });
+  });
+  var understockedItems = items.filter(isUnderstocked);
+  var expiringItems = items.filter(isExpiringSoon);
   var byId = new Map();
   understockedItems.forEach(function (item) { byId.set(item.id, item); });
   expiringItems.forEach(function (item) { byId.set(item.id, item); });
-  var shoppingItems = Array.from(byId.values());
+  return Array.from(byId.values());
+}
 
-  var lines = ['# Shopping List', ''];
+// One section for the selected site; with none selected and two or more
+// sites, one per site (vessel first); otherwise the whole inventory.
+function shoppingSections(data, options) {
+  var site = options && options.site;
+  var sites = (options && options.sites) || [];
+  var chosen = site ? [site] : sites.length > 1 ? sites.slice().sort(function (a, b) {
+    return b.is_vessel - a.is_vessel || a.name.localeCompare(b.name);
+  }) : [null];
+  return chosen.map(function (s) { return { site: s, items: shoppingListItems(data, s) }; });
+}
 
-  if (!shoppingItems.length) {
-    lines.push('Nothing needed right now.');
-    return lines.join('\n').trim() + '\n';
-  }
+// Categories that occur on the shopping list, for the export filter.
+// The id '' stands for items without a category.
+export function shoppingListCategories(data, options) {
+  var names = new Map();
+  var uncategorized = false;
+  shoppingSections(data, options).forEach(function (section) {
+    section.items.forEach(function (item) {
+      if (!item.categories || !item.categories.length) uncategorized = true;
+      else item.categories.forEach(function (c) { names.set(c.id, c.name); });
+    });
+  });
+  var list = Array.from(names, function (entry) { return { id: entry[0], name: entry[1] }; })
+    .sort(function (a, b) { return a.name.localeCompare(b.name); });
+  if (uncategorized) list.push({ id: '', name: 'Uncategorized' });
+  return list;
+}
 
+// Shop headings and item lines for one section.
+function pushShopGroups(lines, shoppingItems, level) {
   var groups = new Map();
   shoppingItems.forEach(function (item) {
     var shop = extractSourceFromNotes(item.notes);
@@ -461,7 +498,7 @@ export function buildShoppingListMarkdown(data) {
   var orderedKeys = groups.has(null) ? shopNames.concat([null]) : shopNames;
 
   orderedKeys.forEach(function (key) {
-    lines.push('## ' + (key === null ? 'No Shop Specified' : key));
+    lines.push(level + ' ' + (key === null ? 'No Shop Specified' : key));
     lines.push('');
     var items = groups.get(key).slice().sort(function (a, b) {
       return categorySortKey(a).localeCompare(categorySortKey(b)) || a.name.localeCompare(b.name);
@@ -477,8 +514,93 @@ export function buildShoppingListMarkdown(data) {
     });
     lines.push('');
   });
+}
+
+// categoryIds limits the list to items in any of those categories; empty or
+// omitted means all items. options: { site, sites }, see shoppingSections.
+export function buildShoppingListMarkdown(data, categoryIds, options) {
+  var sections = shoppingSections(data, options);
+  var lines = ['# Shopping List', ''];
+  if (options && options.site) lines.push('Site: ' + options.site.name, '');
+
+  if (categoryIds && categoryIds.length) {
+    var wanted = new Set(categoryIds);
+    var selected = shoppingListCategories(data, options).filter(function (c) { return wanted.has(c.id); });
+    sections.forEach(function (section) {
+      section.items = section.items.filter(function (item) {
+        if (!item.categories || !item.categories.length) return wanted.has('');
+        return item.categories.some(function (c) { return wanted.has(c.id); });
+      });
+    });
+    if (selected.length) lines.push('Categories: ' + selected.map(function (c) { return c.name; }).join(', '), '');
+  }
+
+  var filled = sections.filter(function (section) { return section.items.length; });
+  if (!filled.length) {
+    lines.push('Nothing needed right now.');
+  } else if (sections.length > 1) {
+    filled.forEach(function (section) {
+      lines.push('## ' + section.site.name, '');
+      pushShopGroups(lines, section.items, '###');
+    });
+  } else {
+    pushShopGroups(lines, filled[0].items, '##');
+  }
 
   return lines.join('\n').trim() + '\n';
+}
+
+// Text cells that start like a formula get a leading quote, so a spreadsheet
+// shows them instead of running them.
+function csvCell(value) {
+  if (value === null || value === undefined) return '';
+  var text = String(value);
+  if (typeof value === 'string' && /^[=+\-@\t\r]/.test(text)) text = "'" + text;
+  return /[",\r\n]/.test(text) ? '"' + text.replace(/"/g, '""') + '"' : text;
+}
+
+// One row per item and location. sites is empty while multiple sites is off;
+// site limits the rows to that site.
+export function buildValuationCsv(data, options) {
+  var site = options && options.site;
+  var sites = (options && options.sites) || [];
+  var vessel = sites.find(function (s) { return s.is_vessel; });
+  var locations = new Map(data.locations.map(function (l) { return [l.id, l]; }));
+
+  var rows = [];
+  data.items.forEach(function (item) {
+    var places = isSplit(item)
+      ? item.placements.map(function (p) { return { locationId: p.location_id, quantity: p.quantity }; })
+      : [{ locationId: item.location_id, quantity: item.actual_quantity }];
+    places.forEach(function (place) {
+      var location = locations.get(place.locationId);
+      var siteId = (location && location.site_id) || (vessel && vessel.id);
+      if (site && siteId !== site.id) return;
+      var rowSite = sites.find(function (s) { return s.id === siteId; });
+      rows.push({
+        name: item.name,
+        location: location ? pathToRoot(data, location.id) : '',
+        cells: [
+          item.name,
+          (item.categories || []).map(function (c) { return c.name; }).sort().join('; ')
+        ].concat(sites.length ? [rowSite ? rowSite.name : ''] : [], [
+          location ? pathToRoot(data, location.id) : '',
+          place.quantity,
+          item.price_paid === null || item.price_paid === undefined ? '' : item.price_paid.toFixed(2),
+          item.acquired_date,
+          item.expires_at,
+          item.notes
+        ])
+      });
+    });
+  });
+  rows.sort(function (a, b) { return a.name.localeCompare(b.name) || a.location.localeCompare(b.location); });
+
+  var header = ['Name', 'Categories'].concat(sites.length ? ['Site'] : [],
+    ['Location', 'Quantity', 'Price paid', 'Acquired', 'Expires', 'Notes']);
+  return [header].concat(rows.map(function (r) { return r.cells; }))
+    .map(function (cells) { return cells.map(csvCell).join(','); })
+    .join('\r\n') + '\r\n';
 }
 
 // Promise.allSettled needs Chrome 76; the MFD target is Chromium 69.

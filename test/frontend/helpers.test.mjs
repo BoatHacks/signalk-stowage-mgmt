@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {
   childLocations, itemsIn, formatBytes, isSplit, resolvedItemsIn, descendantIds,
   pathToRoot, ancestorIds, locationHasAnyItems, isUnderstocked, deriveNameFromSvgElementId,
-  buildInventoryMarkdown, extractSourceFromNotes, buildShoppingListMarkdown,
+  buildInventoryMarkdown, extractSourceFromNotes, buildShoppingListMarkdown, shoppingListCategories, buildValuationCsv,
   isExpiringSoon, daysUntil, expiringStatusText, subtreeSummary, defaultPlacementFor, quantityStepsFor,
   locationHasFloorplanMapping, itemHasFloorplanMapping, itemFloorplanTargets, itemMatchesQuery, filterQuery,
   resolveDetailPageSections, DETAIL_PAGE_SECTIONS, anyItemHasPhoto, settleAll, settleLimited,
@@ -597,4 +597,77 @@ test('settleLimited runs same-key items sequentially, other keys in parallel', a
 
 test('settleLimited resolves to [] for no items', async () => {
   assert.deepEqual(await settleLimited([], (x) => x, (x) => x, 4), [])
+})
+
+test('buildShoppingListMarkdown: category filter keeps items in any selected category', () => {
+  const food = { id: 'f', name: 'Food' }
+  const medical = { id: 'm', name: 'Medical' }
+  const data = makeData({
+    items: [
+      { id: '1', name: 'Rice', actual_quantity: 0, target_quantity: 2, categories: [food] },
+      { id: '2', name: 'Plasters', actual_quantity: 0, target_quantity: 5, categories: [medical] },
+      { id: '3', name: 'Glucose', actual_quantity: 0, target_quantity: 1, categories: [food, medical] },
+      { id: '4', name: 'Shackle', actual_quantity: 0, target_quantity: 1, categories: [] }
+    ]
+  })
+  assert.deepEqual(shoppingListCategories(data).map((c) => c.name), ['Food', 'Medical', 'Uncategorized'])
+  const md = buildShoppingListMarkdown(data, ['f'])
+  assert.match(md, /Categories: Food\n/)
+  assert.match(md, /Rice/)
+  assert.match(md, /Glucose/)
+  assert.doesNotMatch(md, /Plasters|Shackle/)
+  assert.match(buildShoppingListMarkdown(data, ['']), /Shackle/)
+  assert.doesNotMatch(buildShoppingListMarkdown(data, ['']), /Rice/)
+  assert.match(buildShoppingListMarkdown(data, []), /Plasters/)
+})
+
+const shoppingSites = [{ id: 's-shed', name: 'Shed', is_vessel: 0 }, { id: 's-boat', name: 'Boat', is_vessel: 1 }]
+const shoppingSiteData = makeData({
+  items: [
+    { id: '1', name: 'Rope', actual_quantity: 5, target_quantity: 2, site_quantities: [{ site_id: 's-boat', quantity: 0 }, { site_id: 's-shed', quantity: 5 }] },
+    { id: '2', name: 'Epoxy', actual_quantity: 4, target_quantity: null, site_quantities: [{ site_id: 's-boat', quantity: 4 }], site_targets: [{ site_id: 's-shed', target_quantity: 3 }] }
+  ]
+})
+
+test('buildShoppingListMarkdown: a selected site uses its quantities and targets, including items with no stock there', () => {
+  const md = buildShoppingListMarkdown(shoppingSiteData, [], { site: shoppingSites[0], sites: shoppingSites })
+  assert.match(md, /Site: Shed/)
+  assert.match(md, /Epoxy.*need 3/)
+  assert.doesNotMatch(md, /Rope/)
+})
+
+test('buildShoppingListMarkdown: no selected site groups by site, vessel first', () => {
+  const md = buildShoppingListMarkdown(shoppingSiteData, [], { site: null, sites: shoppingSites })
+  assert.ok(md.indexOf('## Boat') < md.indexOf('## Shed'))
+  assert.match(md, /## Boat\n\n### No Shop Specified\n\n- Rope — need 2/)
+  assert.match(md, /## Shed\n\n### No Shop Specified\n\n- Epoxy — need 3/)
+})
+
+test('buildShoppingListMarkdown: without sites the item totals and targets apply', () => {
+  assert.match(buildShoppingListMarkdown(shoppingSiteData, [], { site: null, sites: [] }), /Nothing needed/)
+})
+
+test('buildValuationCsv: one row per location, quoted and formula-safe', () => {
+  const data = makeData({
+    locations: [{ id: 'a', name: 'Bow', parent_id: null }],
+    items: [
+      { id: '1', name: 'Anchor, "spare"', location_id: 'a', actual_quantity: 1, price_paid: 12.5, notes: '=1+1\nsecond', categories: [] },
+      { id: '2', name: 'Fuse', actual_quantity: 3, price_paid: null, placements: [{ location_id: 'a', quantity: 1 }, { location_id: null, quantity: 2 }] }
+    ]
+  })
+  assert.equal(buildValuationCsv(data), 'Name,Categories,Location,Quantity,Price paid,Acquired,Expires,Notes\r\n' +
+    '"Anchor, ""spare""",,Bow,1,12.50,,,"\'=1+1\nsecond"\r\n' +
+    'Fuse,,,2,,,,\r\n' +
+    'Fuse,,Bow,1,,,,\r\n')
+})
+
+test('buildValuationCsv: site column, and only the selected site\'s rows', () => {
+  const data = makeData({
+    locations: [{ id: 'r', name: 'Rack', parent_id: null, site_id: 's-shed' }],
+    items: [{ id: '1', name: 'Sail', actual_quantity: 3, placements: [{ location_id: 'r', quantity: 2 }, { location_id: null, quantity: 1 }] }]
+  })
+  const all = buildValuationCsv(data, { sites: shoppingSites })
+  assert.match(all, /Sail,,Boat,,1,/)
+  assert.match(all, /Sail,,Shed,Rack,2,/)
+  assert.doesNotMatch(buildValuationCsv(data, { site: shoppingSites[0], sites: shoppingSites }), /Boat/)
 })

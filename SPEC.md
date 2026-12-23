@@ -266,6 +266,15 @@ Stock Alerts, Store Log. Design constraints:
 - Clearing the query restores the unfiltered view; this is purely a view
   filter, it never mutates data.
 
+### 6.4 CSV export (#69)
+
+- "Export to CSV" on the Inventory tab, built in the browser.
+- One row per item and location: name, categories, site (multiple sites on),
+  location path, quantity, price paid, acquired date, expiry date, notes. No
+  total value, because "price paid" has no defined unit.
+- Comma separator, decimal point, UTF-8 with BOM. A selected site limits the
+  rows to that site.
+
 ## 7. Persistence
 
 Everything in §3 except attachment file bytes lives in one SQLite database

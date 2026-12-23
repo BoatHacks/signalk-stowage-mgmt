@@ -400,6 +400,20 @@ export function ExportModal() {
           <button class="modal-close" aria-label="Close" onClick=${app.closeExportModal}>×</button>
         </div>
         <p class="hint">Select all and copy, or use the button below.</p>
+        ${app.exportCategories.length > 1 && html`
+          <fieldset class="export-categories">
+            <legend>Only these categories (none checked: all)</legend>
+            ${app.exportCategories.map(function (c) {
+              return html`
+                <label key=${c.id}>
+                  <input type="checkbox" checked=${app.exportCategoryIds.indexOf(c.id) !== -1}
+                         onChange=${function () { app.toggleExportCategory(c.id); }} />
+                  ${c.name}
+                </label>
+              `;
+            })}
+          </fieldset>
+        `}
         <textarea class="notes-textarea export-textarea" readonly value=${app.exportModalContent}></textarea>
         <div class="modal-footer">
           <button type="button" class="primary-btn" onClick=${copy}>Copy to Clipboard</button>
