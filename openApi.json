@@ -212,7 +212,7 @@
           "Locations"
         ],
         "summary": "Re-parent a location",
-        "description": "Moves a container under another container or storage space, or makes a location top-level by omitting/nulling parent_id. Rejects moves that would create a cycle.",
+        "description": "Moves a container under another container or storage space, or makes a location top-level by omitting/nulling parent_id. Rejects moves that would create a cycle. With Signal K security enabled, moving a storage space needs an admin user (403 otherwise); moving a container needs Read/Write.",
         "parameters": [
           {
             "$ref": "#/components/parameters/LocationId"
@@ -264,6 +264,9 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "A non-admin user tried to move a storage space"
           }
         }
       }
@@ -426,6 +429,11 @@
                   "price_paid": {
                     "type": "number",
                     "nullable": true
+                  },
+                  "transient": {
+                    "type": "boolean",
+                    "default": false,
+                    "description": "Stored as 1 (true) or 0 in Item.transient."
                   }
                 }
               }
@@ -564,7 +572,8 @@
               }
             }
           }
-        }
+        },
+        "description": "Needs a Read/Write user when Signal K security is enabled."
       },
       "get": {
         "tags": [
@@ -1840,6 +1849,10 @@
                 "schema": {
                   "type": "object",
                   "properties": {
+                    "version": {
+                      "type": "string",
+                      "description": "The plugin's package.json version"
+                    },
                     "autoTheme": {
                       "type": "boolean"
                     },
@@ -2332,6 +2345,15 @@
             "type": "number",
             "nullable": true,
             "description": "Optional price paid for this item, no currency tracked."
+          },
+          "transient": {
+            "type": "integer",
+            "enum": [
+              0,
+              1
+            ],
+            "default": 0,
+            "description": "1 marks an item another plugin created as short-lived (signalk-galley's opened packs and cooked portions); that plugin deletes it when it reaches 0. Set on create only."
           },
           "site_quantities": {
             "type": "array",

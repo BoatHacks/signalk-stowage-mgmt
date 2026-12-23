@@ -19,11 +19,17 @@ async function startTestServer (opts) {
   }
   if (opts.getSelfPath) fakeApp.getSelfPath = opts.getSelfPath
   if (opts.handleMessage) fakeApp.handleMessage = opts.handleMessage
+  if (opts.emitPropertyValue) fakeApp.emitPropertyValue = opts.emitPropertyValue
 
   const plugin = pluginFactory(fakeApp)
   plugin.start(opts.options || {})
 
   const app = express()
+  // Stands in for the server's authentication, which sets req.skPrincipal
+  // ({ identifier, permissions }) when security is enabled.
+  if (opts.principal) {
+    app.use((req, res, next) => { req.skPrincipal = opts.principal; next() })
+  }
   const router = express.Router()
   plugin.registerWithRouter(router)
   app.use('/plugins/signalk-stowage-mgmt', router)
@@ -68,6 +74,7 @@ async function startTestServer (opts) {
     // HTTP server itself — lets a test simulate "database not ready"
     // mid-request the way plugin.stop() would during a real shutdown.
     stopPlugin () { plugin.stop() },
+    startPlugin () { plugin.start(opts.options || {}) },
     async close () {
       plugin.stop()
       await new Promise((resolve) => server.close(resolve))

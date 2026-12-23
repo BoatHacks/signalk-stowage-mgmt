@@ -62,6 +62,15 @@ test('computeStockAlertsState: out-of-stock item is alarm on stock and overall',
   })
 })
 
+test('computeStockAlertsState: item at quantity 0 without a target raises nothing', () => {
+  withDb((db) => {
+    insertItem(db, { name: 'Tomatoes (opened)', actualQuantity: 0 })
+    const result = computeStockAlertsState(db, {}, Date.now())
+    assert.notEqual(result.stock.state, 'alarm') // warn: the empty log counts as stale
+    assert.doesNotMatch(result.stock.message, /out of stock/)
+  })
+})
+
 test('computeStockAlertsState: understocked-but-in-stock item is warn, not alarm', () => {
   withDb((db) => {
     insertItem(db, { name: 'Engine oil', actualQuantity: 2, targetQuantity: 5 })

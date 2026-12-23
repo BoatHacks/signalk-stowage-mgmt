@@ -159,7 +159,8 @@ export function LocationAssignModal() {
 
 export function MoveModal() {
   var app = useApp();
-  var move = app.moveModal; // { type: 'item'|'container', entity }
+  var move = app.moveModal; // { type: 'item'|'placement'|'bulk-items'|'container'|'storage_space', entity }
+  var movingLocation = !!move && (move.type === 'container' || move.type === 'storage_space');
   var popupState = useState(null); // { space, x, y }
   var popup = popupState[0], setPopup = popupState[1];
   var floorplanContentState = useState(null); // full floorplan { id, name, svg_content } or null
@@ -181,7 +182,7 @@ export function MoveModal() {
   // `move` is null) so the useMemo below always runs — Preact/React hooks
   // must be called in the same order on every render, and an early return
   // above a hook call would skip it only on some renders.
-  var forbidden = move && move.type === 'container'
+  var forbidden = movingLocation
     ? [move.entity.id].concat(descendantIds(app.data, move.entity.id))
     : [];
   var floorplan = floorplanContent;
@@ -274,8 +275,8 @@ export function MoveModal() {
           <div class="orphaned-panel-title">Other targets</div>
           <div class="category-chip-list">
             <button type="button" class="category-chip" disabled=${app.bulkActionPending && move.type === 'bulk-items'}
-                    onClick=${function () { performMove(null, move.type !== 'container' ? 'No Location' : 'Top Level'); }}>
-              ${move.type !== 'container' ? 'No Location' : 'Top Level'}
+                    onClick=${function () { performMove(null, movingLocation ? 'Top Level' : 'No Location'); }}>
+              ${movingLocation ? 'Top Level' : 'No Location'}
             </button>
             ${fallbackTargets.map(function (loc) {
               return html`

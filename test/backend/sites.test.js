@@ -277,14 +277,14 @@ test('multipleSites off: stock alerts judge the whole inventory on item totals a
   const bunk = await json(await server.post('/locations', { name: 'Bunk', type: 'storage_space', site_id: boat.id }))
   const hammer = await json(await server.post('/items', { name: 'Hammer', actual_quantity: 4, target_quantity: 4, location_id: bunk.id }))
   await server.post(`/items/${hammer.id}/split`, { from_location_id: bunk.id, to_location_id: 'rack', quantity: 3 })
-  // Lives only in the shed: still counted, and out of stock.
-  const saw = await json(await server.post('/items', { name: 'Saw', location_id: 'rack' }))
+  // Lives only in the shed: still counted, and out of stock against its target.
+  const saw = await json(await server.post('/items', { name: 'Saw', target_quantity: 1, location_id: 'rack' }))
   await server.patch(`/items/${saw.id}`, { actual_quantity: 0 })
 
   const stock = () => messages[messages.length - 1].updates[0].values.find(v => v.path === 'notifications.stowage.stock').value
   assert.equal(stock().state, 'alarm')
   assert.match(stock().message, /1 item out of stock \(Saw\)/)
-  assert.doesNotMatch(stock().message, /understocked/)
+  assert.doesNotMatch(stock().message, /understocked \([^)]*Hammer/)
 })
 
 // A snapshot exactly as a pre-multisite plugin version exported it: no

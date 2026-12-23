@@ -10,6 +10,8 @@ was renamed to `signalk-stowage-mgmt`.
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-23
+
 ### Added
 
 - The shopping list export has a checkbox per category present on the list
@@ -29,6 +31,60 @@ was renamed to `signalk-stowage-mgmt`.
   targets, and under "All sites" lists each site separately (#83).
 - The Stock Alerts tab of a site now shows items that have a target there but
   no stock there (#83).
+
+## [1.4.3] - 2026-12-18
+
+### Added
+
+- In-process API for other plugins in the same server, published with
+  `app.emitPropertyValue('signalk-stowage-mgmt.api.v1', api)` on start and
+  retracted with `null` on stop (#90). Item search and read, create,
+  quantity set (item and placement), expiry set, move, delete, location and
+  site lists. Writes take a `caller` name, stored as the item log's user.
+  See README, "In-process API for other plugins".
+- `transient` flag on items, settable on `POST /items` and returned in the
+  Item shape, kept in export/import (#90).
+
+### Changed
+
+- `DELETE /items/:id` needs a Read/Write user instead of an admin (#90).
+- An item at quantity 0 without a target (item or site) no longer puts
+  `notifications.stowage.stock` into `alarm` or appears in its out of stock
+  list (#90). Items with a target are unchanged.
+
+## [1.4.2] - 2026-12-18
+
+Thanks to @SailorBruce for reporting, diagnosing and testing #87 and #88.
+
+### Added
+
+- The title bar shows the plugin version next to the title, and on the
+  right the logged-in user, permission level and a Log in / Log out button
+  (#88). `GET /webapp-config` returns `version`.
+
+### Fixed
+
+- Storage spaces can be moved in the inventory tree, by dragging or with the
+  Move button, like containers (#87). Before, a storage space could be
+  dragged but the drop sent no request.
+
+### Changed
+
+- With Signal K security enabled, moving a storage space needs an admin
+  user (#87); `PATCH /locations/:id/move` answers 403 for others. Containers
+  stay movable with Read/Write.
+
+## [1.4.1] - 2026-12-12
+
+### Changed
+
+- Users with Read Only or Read/Write permission can use the webapp and API
+  (#84). `GET` routes need Read Only, routine edits need Read/Write, and
+  deleting items, locations, categories and floorplans, site and floorplan
+  setup, and export/import stay admin-only. Needs Signal K server 2.31.0 or
+  later; on older servers every route stays admin-only.
+- The inventory tree opens with every node collapsed (#85). A `?location=`
+  QR link expands only that location and its ancestors.
 
 ## [1.4.0] - 2026-10-26
 

@@ -174,7 +174,7 @@ No new backend component; purely a rendering-layer addition on top of
 - Overview's own local search input is removed; its rows respond to the
   global query directly.
 
-### 2.6 Multiple sites (planned)
+### 2.6 Multiple sites
 
 - **Schema** (`plugin/db.js`): new `sites` and `item_site_targets` tables (`id`, `name`,
   `is_vessel`, `floorplan_id`, `created_at`) and `locations.site_id`,
@@ -247,6 +247,12 @@ plus one new indexed query path (`item_log.item_id`, already indexed per
   backend lookups) — see README's "Known external consumers" for the
   exact endpoints/fields it depends on, and the admin-auth caveat that
   applies when Signal K security is enabled.
+- **`signalk-galley`** — planned; calls `plugin/api.js` in-process.
+  `plugin.start` emits the API object as the PropertyValue
+  `signalk-stowage-mgmt.api.v1` and `plugin.stop` emits `null`, because
+  signalk-server hands each plugin its own shallow copy of `app`.
+  `plugin/itemService.js` holds the item reads and writes that both the
+  REST routes in `routes/items.js` and the API call.
 - **npm registry** — OIDC trusted publishing from `cut-release.yml`; no
   long-lived `NPM_TOKEN`.
 - **QR labels** — no external integration; the "deep link" a QR
