@@ -41,8 +41,11 @@ function del(path) {
 async function uploadRaw(path, file) {
   var res = await fetch(BASE + path, {
     method: 'POST',
+    // The type goes in its own header: a body labelled application/json is read
+    // by the server's JSON parser and never reaches the file.
     headers: {
-      'Content-Type': file.type || 'application/octet-stream',
+      'Content-Type': 'application/octet-stream',
+      'X-Mime-Type': file.type || 'application/octet-stream',
       'X-Filename': encodeURIComponent(file.name || 'attachment')
     },
     body: file

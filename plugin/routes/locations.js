@@ -119,7 +119,8 @@ module.exports = function registerLocationRoutes (router, getDb, recomputeStockA
     if (!loc) return res.status(404).json({ error: 'not found' })
     const childLocations = db().prepare('SELECT COUNT(*) c FROM locations WHERE parent_id = ?').get(loc.id)
     const childItems = db().prepare('SELECT COUNT(*) c FROM items WHERE location_id = ?').get(loc.id)
-    if (childLocations.c > 0 || childItems.c > 0) {
+    const childPlacements = db().prepare('SELECT COUNT(*) c FROM item_placements WHERE location_id = ?').get(loc.id)
+    if (childLocations.c > 0 || childItems.c > 0 || childPlacements.c > 0) {
       return res.status(400).json({ error: 'location is not empty; move or delete its contents first' })
     }
     db().prepare('DELETE FROM locations WHERE id = ?').run(loc.id)

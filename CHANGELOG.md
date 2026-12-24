@@ -10,6 +10,36 @@ was renamed to `signalk-stowage-mgmt`.
 
 ## [Unreleased]
 
+### Security
+
+- A link in item notes could add an event handler that ran script for whoever
+  hovered it. Only web, mail, phone and relative addresses become links now.
+- HTML, SVG and other script-capable attachments are downloaded instead of
+  opened in the browser.
+- The floorplan SVG sanitizer let script through inside comments, processing
+  instructions and `<style>` elements.
+
+### Changed
+
+- `POST /items` and `PATCH /items/:id` answer 400 for a `target_quantity` that
+  isn't a non-negative whole number, and for `expires_at` or `acquired_date`
+  that isn't a `YYYY-MM-DD` date.
+- `POST /items/:id/attachments` answers 415 for `Content-Type:
+  application/json` or `application/x-www-form-urlencoded`. Send
+  `application/octet-stream` and the file's type in `X-Mime-Type`.
+
+### Fixed
+
+- A replace import deleted the attachment records of every item, including
+  items it restored.
+- `.json` attachments were saved empty. Ones already uploaded that way show a
+  size of 0 and need uploading again.
+- Downloading an attachment with a non-ASCII filename failed.
+- A location holding part of a split item could be deleted, leaving that stock
+  without a location.
+- Export and import now keep an item's default location.
+- Stock notifications are updated right after an import.
+
 ## [1.5.0] - 2026-12-23
 
 ### Added

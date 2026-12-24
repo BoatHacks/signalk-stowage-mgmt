@@ -173,7 +173,7 @@
           "Locations"
         ],
         "summary": "Delete a location",
-        "description": "Only succeeds if the location has no child locations and no items directly in it.",
+        "description": "Only succeeds if the location has no child locations and no items or split-item placements directly in it.",
         "parameters": [
           {
             "$ref": "#/components/parameters/LocationId"
@@ -1607,7 +1607,7 @@
           "Items"
         ],
         "summary": "Upload an attachment for an item",
-        "description": "The request body is the raw file bytes (not JSON) \u2014 there's no size limit and no file-type restriction, and files are stored on disk rather than in the database. Set Content-Type to the file's MIME type, and pass the original filename URI-encoded in the X-Filename header.",
+        "description": "The request body is the raw file bytes (not JSON) \u2014 there's no size limit and no file-type restriction, and files are stored on disk rather than in the database. Set Content-Type to the file's MIME type, or to application/octet-stream with the MIME type in X-Mime-Type, and pass the original filename URI-encoded in the X-Filename header. Content-Type application/json and application/x-www-form-urlencoded answer 415.",
         "parameters": [
           {
             "$ref": "#/components/parameters/ItemId"
@@ -1631,6 +1631,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ItemAttachment"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Content-Type that a body parser would consume",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
                 }
               }
             }

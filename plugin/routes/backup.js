@@ -4,7 +4,8 @@ const { runInTransaction } = require('../tx')
 // Full-snapshot backup/restore for the inventory (locations, items,
 // categories, placements). Deliberately excludes:
 // - Attachment file contents — only metadata (filename/mime_type/size) is
-//   included, for the record. Attachments are not restored on import.
+//   included, for the record. Import doesn't restore from it; a replace import
+//   keeps the existing attachments of every item id it brings back.
 // - Store Log history — an append-only audit trail, not configuration.
 //
 // Floorplans themselves are never created or modified by import (floorplan
@@ -119,7 +120,7 @@ function dedupeName (name, siblingKey, namesByGroup) {
   return deduped
 }
 
-module.exports = function registerBackupRoutes (router, getDb) {
+module.exports = function registerBackupRoutes (router, getDb, recomputeStockAlerts) {
   function db () {
     const instance = getDb()
     if (!instance) throw Object.assign(new Error('database not ready'), { statusCode: 503 })
@@ -155,7 +156,7 @@ module.exports = function registerBackupRoutes (router, getDb) {
       }, {})
 
     const items = db().prepare(
-      'SELECT id, name, actual_quantity, target_quantity, notes, location_id, thumbnail, expires_at, acquired_date, price_paid, unit, transient, created_at FROM items'
+      'SELECT id, name, actual_quantity, target_quantity, notes, location_id, thumbnail, expires_at, acquired_date, price_paid, unit, transient, default_location_id, created_at FROM items'
     ).all()
 
     const categoryIdsByItem = db().prepare('SELECT item_id, category_id FROM item_categories').all()
@@ -276,6 +277,7 @@ module.exports = function registerBackupRoutes (router, getDb) {
     } catch (err) {
       return res.status(400).json({ error: 'import failed: ' + err.message })
     }
+    recomputeStockAlerts()
 
     res.json({
       ...result,
@@ -285,11 +287,21 @@ module.exports = function registerBackupRoutes (router, getDb) {
   })
 }
 
+// Restores an item's default location if one of its placements is there.
+function defaultLocationSetter (db) {
+  const update = db.prepare(
+    `UPDATE items SET default_location_id = ?1
+     WHERE id = ?2 AND EXISTS (SELECT 1 FROM item_placements WHERE item_id = ?2 AND location_id = ?1)`
+  )
+  return (itemId, locationId) => { if (locationId) update.run(locationId, itemId) }
+}
+
 // Full-replace import: wipes everything in scope and reinserts the payload
 // verbatim, preserving original ids. item_placements/item_categories cascade
-// automatically when their item is deleted; floorplans, attachments, and
-// item_log are deliberately left untouched.
+// automatically when their item is deleted, and so do attachment rows, which
+// are put back for imported items. Floorplans and item_log are left untouched.
 function runReplaceImport (db, payload, resolveFloorplanMapping) {
+  const attachments = db.prepare('SELECT id, item_id, filename, mime_type, size, uploaded_at FROM item_attachments').all()
   db.prepare('DELETE FROM items').run()
   db.prepare('DELETE FROM locations').run()
   db.prepare('DELETE FROM sites').run()
@@ -352,6 +364,8 @@ function runReplaceImport (db, payload, resolveFloorplanMapping) {
   const insertPlacement = db.prepare('INSERT INTO item_placements (id, item_id, location_id, quantity) VALUES (?, ?, ?, ?)')
   const insertSiteTarget = db.prepare('INSERT OR REPLACE INTO item_site_targets (item_id, site_id, target_quantity) VALUES (?, ?, ?)')
 
+  const setDefaultLocation = defaultLocationSetter(db)
+
   payload.items.forEach((item) => {
     const locationId = item.location_id && locationIds.has(item.location_id) ? item.location_id : null
     insertItem.run(
@@ -378,6 +392,15 @@ function runReplaceImport (db, payload, resolveFloorplanMapping) {
       if (p.location_id != null && !locationIds.has(p.location_id)) return
       insertPlacement.run(p.id || randomUUID(), item.id, p.location_id ?? null, p.quantity)
     })
+    setDefaultLocation(item.id, item.default_location_id)
+  })
+
+  const importedItemIds = new Set(payload.items.map((i) => i.id))
+  const insertAttachment = db.prepare(
+    'INSERT INTO item_attachments (id, item_id, filename, mime_type, size, uploaded_at) VALUES (?, ?, ?, ?, ?, ?)'
+  )
+  attachments.filter((a) => importedItemIds.has(a.item_id)).forEach((a) => {
+    insertAttachment.run(a.id, a.item_id, a.filename, a.mime_type, a.size, a.uploaded_at)
   })
 
   return {
@@ -522,6 +545,8 @@ function runMergeImport (db, payload, resolveFloorplanMapping) {
   const insertPlacement = db.prepare('INSERT INTO item_placements (id, item_id, location_id, quantity) VALUES (?, ?, ?, ?)')
   const insertSiteTarget = db.prepare('INSERT OR REPLACE INTO item_site_targets (item_id, site_id, target_quantity) VALUES (?, ?, ?)')
 
+  const setDefaultLocation = defaultLocationSetter(db)
+
   payload.items.forEach((item) => {
     const finalItemId = resolveMergeId(item.id, takenItemIds)
     const locationId = resolveMergeLocationRef(item.location_id)
@@ -552,6 +577,7 @@ function runMergeImport (db, payload, resolveFloorplanMapping) {
       const finalPlacementId = resolveMergeId(p.id, takenPlacementIds)
       insertPlacement.run(finalPlacementId, finalItemId, placementLocationId, p.quantity)
     })
+    setDefaultLocation(finalItemId, resolveMergeLocationRef(item.default_location_id))
   })
 
   return {
