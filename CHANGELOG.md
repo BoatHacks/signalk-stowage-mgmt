@@ -10,6 +10,8 @@ was renamed to `signalk-stowage-mgmt`.
 
 ## [Unreleased]
 
+## [1.5.1] - 2026-12-24
+
 ### Security
 
 - A link in item notes could add an event handler that ran script for whoever
