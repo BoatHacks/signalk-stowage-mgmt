@@ -3,11 +3,19 @@
 // paragraphs. Not a full CommonMark implementation — just enough for item
 // notes. (Ported unchanged from the original vanilla-JS app.)
 
+// Quotes are escaped too, because link addresses are placed inside an
+// attribute.
 function escapeHtml(str) {
-  var div = document.createElement('div');
-  div.textContent = str == null ? '' : String(str);
-  return div.innerHTML;
+  return (str == null ? '' : String(str))
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
 }
+
+// Web, mail and phone addresses, plus anything without a scheme.
+var SAFE_LINK_PATTERN = /^(https?:|mailto:|tel:|[^:]*([\/?#]|$))/i;
 
 export function renderMarkdown(src) {
   var escaped = escapeHtml(src || '');
@@ -26,7 +34,10 @@ export function renderMarkdown(src) {
       .replace(/`([^`]+)`/g, '<code>$1</code>')
       .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
       .replace(/_([^_]+)_/g, '<em>$1</em>')
-      .replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
+      .replace(/\[([^\]]+)\]\(([^)]+)\)/g, function (match, label, url) {
+        if (!SAFE_LINK_PATTERN.test(url.trim())) return match;
+        return '<a href="' + url + '" target="_blank" rel="noopener noreferrer">' + label + '</a>';
+      });
   }
 
   for (var i = 0; i < lines.length; i++) {

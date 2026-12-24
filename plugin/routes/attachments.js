@@ -10,6 +10,14 @@ const { attachmentDir, attachmentPath, deleteAttachmentFile } = require('../atta
 // The upload request body is the raw file bytes; the jsonBodyParser
 // middleware only touches requests with an `application/json` content type,
 // so it leaves this stream untouched for us to read here.
+// Types a browser displays without running script from the file. Everything
+// else (HTML, SVG, XML, ...) is sent as a download.
+const INLINE_TYPES = /^(image\/(png|jpeg|gif|webp|bmp)|application\/(pdf|json)|text\/plain|audio\/[\w.+-]+|video\/[\w.+-]+)$/i
+
+// The server's and this plugin's body parsers read requests of these types
+// before the route runs, so their bytes never reach the file.
+const PARSED_TYPES = /^application\/(json|x-www-form-urlencoded)$/i
+
 module.exports = function registerAttachmentRoutes (router, getDb, getDataDir) {
   function db () {
     const instance = getDb()
@@ -36,12 +44,18 @@ module.exports = function registerAttachmentRoutes (router, getDb, getDataDir) {
 
   // Body: raw file bytes. Original filename comes in the X-Filename header
   // (URI-encoded, since headers can't safely carry arbitrary UTF-8), mime
-  // type comes from Content-Type. Both are display-only metadata — the file
-  // itself is written under a server-generated attachment id, never the
-  // client-supplied filename.
+  // type from X-Mime-Type if present, else Content-Type. Neither names the file
+  // on disk, which is written under a server-generated attachment id.
   router.post('/items/:id/attachments', (req, res) => {
     const item = getItemOr404(req.params.id, res)
     if (!item) return
+
+    const contentType = (req.headers['content-type'] || 'application/octet-stream').split(';')[0].trim()
+    if (PARSED_TYPES.test(contentType)) {
+      return res.status(415).json({
+        error: `cannot upload with Content-Type ${contentType}; send application/octet-stream and the file's type in X-Mime-Type`
+      })
+    }
 
     let filename = 'attachment'
     const filenameHeader = req.headers['x-filename']
@@ -52,7 +66,7 @@ module.exports = function registerAttachmentRoutes (router, getDb, getDataDir) {
     // this is only ever used for display/Content-Disposition, but there's
     // no reason to let it look like a path.
     filename = filename.split(/[\\/]/).pop() || 'attachment'
-    const mimeType = (req.headers['content-type'] || 'application/octet-stream').split(';')[0].trim()
+    const mimeType = String(req.headers['x-mime-type'] || contentType).split(';')[0].trim()
 
     const id = randomUUID()
     const dir = attachmentDir(getDataDir(), item.id)
@@ -111,9 +125,13 @@ module.exports = function registerAttachmentRoutes (router, getDb, getDataDir) {
     const filePath = attachmentPath(getDataDir(), item.id, att.id)
     fs.stat(filePath, (err) => {
       if (err) return res.status(404).json({ error: 'attachment file missing on disk' })
-      res.setHeader('Content-Type', att.mime_type || 'application/octet-stream')
-      const safeName = att.filename.replace(/"/g, '')
-      res.setHeader('Content-Disposition', `inline; filename="${safeName}"; filename*=UTF-8''${encodeURIComponent(att.filename)}`)
+      const mimeType = att.mime_type || 'application/octet-stream'
+      const disposition = INLINE_TYPES.test(mimeType) ? 'inline' : 'attachment'
+      res.setHeader('Content-Type', mimeType)
+      res.setHeader('X-Content-Type-Options', 'nosniff')
+      // Header values must be ASCII here; filename* carries the real name.
+      const safeName = att.filename.replace(/[^\x20-\x7e]|"|\\/g, '_')
+      res.setHeader('Content-Disposition', `${disposition}; filename="${safeName}"; filename*=UTF-8''${encodeURIComponent(att.filename)}`)
       fs.createReadStream(filePath).pipe(res)
     })
   })

@@ -55,18 +55,37 @@ function sanitizeAttributes(el) {
   });
 }
 
+var ELEMENT_NODE = 1;
+var TEXT_NODE = 3;
+var CDATA_NODE = 4;
+
+// Only elements and text survive. Comments, processing instructions and CDATA
+// sections are read differently by the HTML parser behind innerHTML than by the
+// XML parser used here, so markup hidden in them would become live elements.
 function stripUnsafeNodes(node) {
-  Array.prototype.slice.call(node.children || []).forEach(function (el) {
-    var tag = el.tagName.toLowerCase();
-    if (ALLOWED_TAGS.indexOf(tag) === -1) {
-      el.remove();
+  Array.prototype.slice.call(node.childNodes || []).forEach(function (child) {
+    if (child.nodeType === TEXT_NODE) return;
+    if (child.nodeType === CDATA_NODE) {
+      node.replaceChild(node.ownerDocument.createTextNode(child.nodeValue), child);
       return;
     }
-    sanitizeAttributes(el);
+    if (child.nodeType !== ELEMENT_NODE) {
+      node.removeChild(child);
+      return;
+    }
+    var tag = child.tagName.toLowerCase();
+    if (ALLOWED_TAGS.indexOf(tag) === -1) {
+      node.removeChild(child);
+      return;
+    }
+    sanitizeAttributes(child);
     if (tag === 'style') {
-      if (UNSAFE_CSS_PATTERN.test(el.textContent || '')) el.textContent = '';
+      // A stylesheet is text only; child elements are removed.
+      Array.prototype.slice.call(child.children || []).forEach(function (el) { child.removeChild(el); });
+      stripUnsafeNodes(child);
+      if (UNSAFE_CSS_PATTERN.test(child.textContent || '')) child.textContent = '';
     } else {
-      stripUnsafeNodes(el);
+      stripUnsafeNodes(child);
     }
   });
 }
