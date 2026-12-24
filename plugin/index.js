@@ -215,7 +215,7 @@ module.exports = function (app) {
     registerCategoryRoutes(router, () => db)
     registerItemLogRoutes(router, () => db)
     registerAttachmentRoutes(router, () => db, () => dataDir)
-    registerBackupRoutes(router, () => db)
+    registerBackupRoutes(router, () => db, recomputeStockAlerts)
     registerConfigRoutes(router, app, () => pluginOptions)
 
     // eslint-disable-next-line no-unused-vars

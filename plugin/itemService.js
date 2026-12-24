@@ -10,6 +10,25 @@ function httpError (statusCode, message) {
   return Object.assign(new Error(message), { statusCode, expose: true })
 }
 
+// A target is a non-negative whole number, or null for none.
+function parseTarget (value) {
+  if (value == null || value === '') return null
+  const n = Number(value)
+  if (typeof value === 'boolean' || !Number.isInteger(n) || n < 0) {
+    throw httpError(400, 'target_quantity must be a non-negative integer')
+  }
+  return n
+}
+
+// A date is a real calendar day as YYYY-MM-DD, or null for none.
+function parseDate (value, field) {
+  if (value == null || value === '') return null
+  const valid = typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) &&
+    !Number.isNaN(Date.parse(value)) && new Date(value).toISOString().startsWith(value)
+  if (!valid) throw httpError(400, `${field} must be a date as YYYY-MM-DD`)
+  return value
+}
+
 // Item reads and the item writes shared by the REST routes in
 // routes/items.js and the in-process API in api.js (issue #90). Each write
 // takes the name to store in item_log.user_name: the Signal K user for a
@@ -174,6 +193,9 @@ function createItemService (getDb, getDataDir, recomputeStockAlerts) {
       acquired_date: acquiredDate, price_paid: pricePaid, unit, transient
     } = body || {}
     if (!name) throw httpError(400, 'name required')
+    const parsedTarget = parseTarget(targetQuantity)
+    const parsedExpiresAt = parseDate(expiresAt, 'expires_at')
+    const parsedAcquiredDate = parseDate(acquiredDate, 'acquired_date')
     let startingQuantity = 1
     if (actualQuantity != null) {
       const parsedQuantity = parseInt(actualQuantity, 10)
@@ -203,7 +225,7 @@ function createItemService (getDb, getDataDir, recomputeStockAlerts) {
     runInTransaction(db(), () => {
       db().prepare(
         'INSERT INTO items (id, name, actual_quantity, target_quantity, notes, location_id, expires_at, acquired_date, price_paid, unit, transient) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
-      ).run(id, name, startingQuantity, targetQuantity ?? null, notes || null, locationId || null, expiresAt || null, acquiredDate || null, parsedPricePaid, unit || null, transient ? 1 : 0)
+      ).run(id, name, startingQuantity, parsedTarget, notes || null, locationId || null, parsedExpiresAt, parsedAcquiredDate, parsedPricePaid, unit || null, transient ? 1 : 0)
       const link = db().prepare('INSERT INTO item_categories (item_id, category_id) VALUES (?, ?)')
       for (const catId of ids) link.run(id, catId)
       logItemEvent(db(), {
@@ -227,7 +249,9 @@ function createItemService (getDb, getDataDir, recomputeStockAlerts) {
     const hasAcquiredDate = Object.prototype.hasOwnProperty.call(body, 'acquired_date')
     const hasPricePaid = Object.prototype.hasOwnProperty.call(body, 'price_paid')
     const hasUnit = Object.prototype.hasOwnProperty.call(body, 'unit')
-    const newTargetQuantity = hasTargetQuantity ? (body.target_quantity ?? null) : null
+    const newTargetQuantity = hasTargetQuantity ? parseTarget(body.target_quantity) : null
+    const newExpiresAt = hasExpiresAt ? parseDate(body.expires_at, 'expires_at') : null
+    const newAcquiredDate = hasAcquiredDate ? parseDate(body.acquired_date, 'acquired_date') : null
     const newDefaultLocationId = hasDefaultLocationId ? (body.default_location_id || null) : null
 
     let parsedActualQuantity = null
@@ -279,9 +303,9 @@ function createItemService (getDb, getDataDir, recomputeStockAlerts) {
         parsedActualQuantity,
         hasTargetQuantity ? 1 : 0, newTargetQuantity,
         hasNotes ? 1 : 0, hasNotes ? (body.notes ?? null) : null,
-        hasExpiresAt ? 1 : 0, hasExpiresAt ? (body.expires_at ?? null) : null,
+        hasExpiresAt ? 1 : 0, newExpiresAt,
         hasDefaultLocationId ? 1 : 0, newDefaultLocationId,
-        hasAcquiredDate ? 1 : 0, hasAcquiredDate ? (body.acquired_date ?? null) : null,
+        hasAcquiredDate ? 1 : 0, newAcquiredDate,
         hasPricePaid ? 1 : 0, newPricePaid,
         hasUnit ? 1 : 0, hasUnit ? (body.unit || null) : null,
         item.id
